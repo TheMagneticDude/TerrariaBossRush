@@ -98,7 +98,7 @@ public class GumUIManager
         quitBtn.Click += (_, _) => _onExitGame?.Invoke();
         panel.AddChild(quitBtn);
 
-        SetButtonColors(panel, Color.DimGray);
+        SetButtonColors(panel, Color.Transparent);
 
         return panel;
     }
@@ -123,6 +123,7 @@ public class GumUIManager
         panel.AddChild(mainMenuBtn);
 
         SetButtonColors(panel, Color.DimGray);
+
 
         return panel;
     }

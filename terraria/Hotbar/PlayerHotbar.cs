@@ -7,7 +7,7 @@ namespace terraria.Hotbar;
 
 public class PlayerHotbar
 {
-    private readonly IHotbarEntry[] _slots;
+    private IHotbarEntry[] _slots;
 
     public int Count
     {

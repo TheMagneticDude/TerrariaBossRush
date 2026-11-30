@@ -127,7 +127,7 @@ internal sealed class GameplayState : IDisposable
 
             // Player may spawn projectiles during this update.
             _player1.Update(gameTime);
-            _combatManager.Update(gameTime, _player1, _bossManager.Bosses, _roomManager.WorldMesh);
+            _combatManager.Update(gameTime, _player1, _bossManager.Bosses, _roomManager._meshGenerator.WorldMesh);
 
             _worldHandler.Update(_player1.Position);
         }
