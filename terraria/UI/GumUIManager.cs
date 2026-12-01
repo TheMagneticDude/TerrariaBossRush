@@ -8,8 +8,6 @@ using MonoGameLibrary.Input;
 using terraria.Players;
 using Gum.Forms.Controls;
 
-using static terraria.Constants;
-using Gum.Forms.DefaultVisuals.V3;
 using SharpCompress.Common;
 
 
@@ -18,6 +16,7 @@ namespace terraria.UI;
 public enum UIScene
 {
     StartMenu,
+    CoopMenu,
     Playing,    
     EscapeMenu,  
     OptionsMenu,
@@ -38,6 +37,7 @@ public class GumUIManager
     private UIScene _previousScene = UIScene.StartMenu;
 
     private FrameworkElement _startMenuRoot;
+    private FrameworkElement _coopMenuRoot;
     private FrameworkElement _escapeMenuRoot;
     private FrameworkElement _optionsMenuRoot;
 
@@ -58,8 +58,27 @@ public class GumUIManager
     {
         GumService.Default.Initialize(_game);
 
-        _startMenuRoot = BuildStartMenu();
-        _escapeMenuRoot = BuildEscapeMenu();
+        _startMenuRoot = GumUIBuilder.BuildStartMenu(
+            onStart: () =>
+            {
+                ChangeScene(UIScene.Playing);
+                GameStarted = true;
+            },
+            onOpenCoop: () => ChangeScene(UIScene.CoopMenu),
+            onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
+#if DEBUG
+            onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
+#endif
+            onQuit: () => _onExitGame?.Invoke());
+        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(() => ChangeScene(UIScene.StartMenu));
+        _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
+            onResume: () => ChangeScene(UIScene.Playing),
+            onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
+            onReturnToMainMenu: () =>
+            {
+                ChangeScene(UIScene.StartMenu);
+                GameStarted = false;
+            });
         _optionsMenuRoot = BuildOptionsMenu();
 
         ChangeScene(UIScene.StartMenu);
@@ -78,67 +97,14 @@ public class GumUIManager
         CurrentScene = newScene;
 
         _startMenuRoot.IsVisible = CurrentScene == UIScene.StartMenu;
+        _coopMenuRoot.IsVisible = CurrentScene == UIScene.CoopMenu;
         _escapeMenuRoot.IsVisible = CurrentScene == UIScene.EscapeMenu;
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
     }
 
-    private FrameworkElement BuildStartMenu()
-    {
-        var panel = CreateCenteredColumnPanel();
-
-        var title = new Label { Text =  AppName};
-        panel.AddChild(title);
-
-        var startBtn = new Button { Text = "Start", Width = 220, Height = 40 };
-        startBtn.Click += (_, _) => {ChangeScene(UIScene.Playing); GameStarted = true;};
-        panel.AddChild(startBtn);
-
-        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
-        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
-        panel.AddChild(optionsBtn);
-
-#if DEBUG
-        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
-        editorBtn.Click += (_, _) => ChangeScene(UIScene.HitboxEditor);
-        panel.AddChild(editorBtn);
-#endif
-
-        var quitBtn = new Button { Text = "Quit", Width = 220, Height = 40 };
-        quitBtn.Click += (_, _) => _onExitGame?.Invoke();
-        panel.AddChild(quitBtn);
-
-        SetButtonColors(panel, Color.DimGray);
-
-        return panel;
-    }
-
-    private FrameworkElement BuildEscapeMenu()
-    {
-        var panel = CreateCenteredColumnPanel();
-
-        var title = new Label { Text = "PAUSED" };
-        panel.AddChild(title);
-
-        var resumeBtn = new Button { Text = "Resume", Width = 220, Height = 40 };
-        resumeBtn.Click += (_, _) => ChangeScene(UIScene.Playing);
-        panel.AddChild(resumeBtn);
-
-        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
-        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
-        panel.AddChild(optionsBtn);
-
-        var mainMenuBtn = new Button { Text = "Quit to Main Menu", Width = 220, Height = 40 };
-        mainMenuBtn.Click += (_, _) => {ChangeScene(UIScene.StartMenu); GameStarted = false;};
-        panel.AddChild(mainMenuBtn);
-
-        SetButtonColors(panel, Color.DimGray);
-
-        return panel;
-    }
-
     private FrameworkElement BuildOptionsMenu()
     {
-        StackPanel panel = CreateCenteredColumnPanel();
+        StackPanel panel = GumUIBuilder.CreateCenteredColumnPanel();
 
         var title = new Label { Text = "KEYBINDINGS (Click to Rebind)" };
         panel.AddChild(title);
@@ -196,19 +162,8 @@ public class GumUIManager
         backBtn.Click += (_, _) => ChangeScene(_previousScene);
         panel.AddChild(backBtn);
 
-        SetButtonColors(panel,Color.DimGray);
+        GumUIBuilder.SetButtonColors(panel,Color.DimGray);
 
-        return panel;
-    }
-
-    private StackPanel CreateCenteredColumnPanel()
-    {
-        StackPanel panel = new StackPanel
-        {
-            Spacing = 12
-        };
-        panel.AddToRoot();
-        panel.Visual.Anchor(Anchor.Center);
         return panel;
     }
 
@@ -311,22 +266,6 @@ public class GumUIManager
         _buttonWaitingForRebind = null;
     }
 
-
-    private void SetButtonColors(Panel panel, Color c)
-    {
-        foreach (var child in panel.Visual.Children)
-        {
-            if (child is ButtonVisual buttonVisual)
-            {
-                buttonVisual.BackgroundColor = c;
-                
-                if (buttonVisual.FormsControlAsObject is Button button)
-                {
-                    button.UpdateState();
-                }
-            }
-        }
-    }
 
     public void Draw()
     {

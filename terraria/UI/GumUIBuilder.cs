@@ -1,0 +1,129 @@
+using System;
+using Microsoft.Xna.Framework;
+using Gum.Wireframe;
+using Gum.Forms.Controls;
+using Gum.Forms.DefaultVisuals.V3;
+
+using static terraria.Constants;
+
+namespace terraria.UI;
+
+internal static class GumUIBuilder
+{
+    internal static void SetButtonColors(Panel panel, Color c)
+    {
+        foreach (var child in panel.Visual.Children)
+        {
+            if (child is ButtonVisual buttonVisual)
+            {
+                buttonVisual.BackgroundColor = c;
+                
+                if (buttonVisual.FormsControlAsObject is Button button)
+                {
+                    button.UpdateState();
+                }
+            }
+        }
+    }
+
+    internal static StackPanel CreateCenteredColumnPanel()
+    {
+        StackPanel panel = new StackPanel
+        {
+            Spacing = 12
+        };
+        panel.AddToRoot();
+        panel.Visual.Anchor(Anchor.Center);
+        return panel;
+    }
+
+    internal static FrameworkElement BuildCoopMenu(Action onBack)
+    {
+        var panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text =  AppName};
+        panel.AddChild(title);
+
+        var hostBtn = new Button { Text = "Host", Width = 220, Height = 40, IsEnabled = false};
+        panel.AddChild(hostBtn);
+
+        var joinBtn = new Button { Text = "Join", Width = 220, Height = 40, IsEnabled = false};
+        panel.AddChild(joinBtn);
+
+        var backBtn = new Button { Text = "Back", Width = 220, Height = 40};
+        backBtn.Click += (_, _) => onBack();
+        panel.AddChild(backBtn);
+
+        SetButtonColors(panel, Color.DimGray);
+
+        return panel;
+    }
+
+    internal static FrameworkElement BuildStartMenu(
+        Action onStart,
+        Action onOpenCoop,
+        Action onOpenOptions,
+#if DEBUG
+        Action onOpenEditor,
+#endif
+        Action onQuit)
+    {
+        var panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text =  AppName};
+        panel.AddChild(title);
+
+        var startBtn = new Button { Text = "Start", Width = 220, Height = 40 };
+        startBtn.Click += (_, _) => onStart();;
+        panel.AddChild(startBtn);
+
+        var coopBtn = new Button { Text = "Co-Op", Width = 220, Height = 40 };
+        coopBtn.Click += (_, _) => onOpenCoop();
+        panel.AddChild(coopBtn);
+
+        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
+        optionsBtn.Click += (_, _) => onOpenOptions();
+        panel.AddChild(optionsBtn);
+
+#if DEBUG
+        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
+        editorBtn.Click += (_, _) => onOpenEditor();
+        panel.AddChild(editorBtn);
+#endif
+
+        var quitBtn = new Button { Text = "Quit", Width = 220, Height = 40 };
+        quitBtn.Click += (_, _) => onQuit();
+        panel.AddChild(quitBtn);
+
+        SetButtonColors(panel, Color.DimGray);
+
+        return panel;
+    }
+
+    internal static FrameworkElement BuildEscapeMenu(
+        Action onResume,
+        Action onOpenOptions,
+        Action onReturnToMainMenu)
+    {
+        var panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text = "PAUSED" };
+        panel.AddChild(title);
+
+        var resumeBtn = new Button { Text = "Resume", Width = 220, Height = 40 };
+        resumeBtn.Click += (_, _) => onResume();
+        panel.AddChild(resumeBtn);
+
+        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
+        optionsBtn.Click += (_, _) => onOpenOptions();
+        panel.AddChild(optionsBtn);
+
+        var mainMenuBtn = new Button { Text = "Quit to Main Menu", Width = 220, Height = 40 };
+        mainMenuBtn.Click += (_, _) => onReturnToMainMenu();;
+        panel.AddChild(mainMenuBtn);
+
+        SetButtonColors(panel, Color.DimGray);
+
+        return panel;
+    }
+}
