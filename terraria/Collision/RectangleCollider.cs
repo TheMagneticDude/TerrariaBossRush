@@ -216,7 +216,9 @@ public class RotatedRectangleCollider : ICollider
         };
     }
 
-    public void DrawDebug(SpriteBatch spriteBatch)
+    public void DrawDebug(SpriteBatch spriteBatch) => DrawDebug(spriteBatch, Color.Red);
+
+    internal void DrawDebug(SpriteBatch spriteBatch, Color color)
     {
         ArgumentNullException.ThrowIfNull(spriteBatch);
         if (!DEBUG.ShowHitboxes)
@@ -229,7 +231,7 @@ public class RotatedRectangleCollider : ICollider
         {
             Vector2 start = corners[i];
             Vector2 end = corners[(i + 1) % 4];
-            DEBUG.DrawLine(spriteBatch, pixel, start, end, Color.Red, thickness: 2);
+            DEBUG.DrawLine(spriteBatch, pixel, start, end, color, thickness: 2);
         }
     }
 }

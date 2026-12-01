@@ -18,6 +18,9 @@ using terraria.Rooms;
 using terraria.UI;
 using static terraria.Constants;
 using Microsoft.Xna.Framework.Audio;
+#if DEBUG
+using terraria.Hitboxes;
+#endif
 
 namespace terraria;
 
@@ -36,6 +39,11 @@ internal sealed class GameplayState : IDisposable
 
     private UIManager _uiManager;
     private GumUIManager _gumUIManager;
+#if DEBUG
+    private ContentManager _content;
+    private GraphicsDevice _graphicsDevice;
+    private HitboxEditor _hitboxEditor;
+#endif
     private Texture2D _statusEffectPixel;
     private StatusEffectVisuals _statusEffectVisuals;
     private CombatManager _combatManager;
@@ -54,6 +62,10 @@ internal sealed class GameplayState : IDisposable
 
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice, Game game, Action onExitGame)
     {
+#if DEBUG
+        _content = content;
+        _graphicsDevice = graphicsDevice;
+#endif
         LoadVisuals(content, graphicsDevice);
         LoadEntityTextures(content);
         _bossManager = new BossManager();
@@ -119,6 +131,27 @@ internal sealed class GameplayState : IDisposable
 
         _music.Update(_gumUIManager.VolumeSetting);
 
+#if DEBUG
+        if (_gumUIManager.CurrentScene == UIScene.HitboxEditor)
+        {
+            _hitboxEditor ??= new HitboxEditor(_content, _statusEffectPixel,
+                () => _gumUIManager.ChangeScene(UIScene.StartMenu));
+            if (!_hitboxEditor.Root.IsVisible)
+            {
+                _hitboxEditor.ResetPointer();
+                _hitboxEditor.Root.IsVisible = true;
+            }
+
+            _hitboxEditor.Update(_graphicsDevice.Viewport);
+            return;
+        }
+
+        if (_hitboxEditor != null)
+        {
+            _hitboxEditor.Root.IsVisible = false;
+        }
+#endif
+
         if (!_gumUIManager.IsGamePaused)
         {//only run updates when unpaused
             _roomManager.Update(_p1Input, gameTime);
@@ -135,6 +168,15 @@ internal sealed class GameplayState : IDisposable
 
     public void Draw(GraphicsDevice graphicsDevice, SpriteBatch spriteBatch)
     {
+#if DEBUG
+        if (_gumUIManager.CurrentScene == UIScene.HitboxEditor)
+        {
+            graphicsDevice.Clear(new Color(36, 43, 54));
+            _hitboxEditor?.Draw(spriteBatch, graphicsDevice.Viewport);
+            _gumUIManager.Draw();
+            return;
+        }
+#endif
         graphicsDevice.Clear(Color.CornflowerBlue);
 
         DrawBackground(spriteBatch);

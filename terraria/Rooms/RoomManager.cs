@@ -444,14 +444,16 @@ public class RoomManager
         {
             ResetRoom();
         }
-        else if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.NextRoom))
+#if DEBUG
+        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.NextRoom))
         {
-                NextRoom();
+            NextRoom();
         }
-        else if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.PreviousRoom))
+        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.PreviousRoom))
         {
             PreviosRoom();
         }
+#endif
         
         UpdateBlocks(gameTime);
 
