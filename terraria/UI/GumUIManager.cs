@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Gum;
 using Gum.Wireframe;
 using MonoGameLibrary.Input;
 using terraria.Players;
+using terraria.Networking;
 using Gum.Forms.Controls;
 
 using SharpCompress.Common;
@@ -45,6 +48,10 @@ public class GumUIManager
     private Button _buttonWaitingForRebind = null;
     private readonly Dictionary<KeyAction, Button> _keybindButtons = new();
 
+    private readonly CoopHost _coopHost = new();
+    private CancellationTokenSource _hostCancellation;
+    private Task _hostTask;
+
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
 
     public GumUIManager(Game game, PlayerInput playerInput, Action onExitGame)
@@ -70,7 +77,7 @@ public class GumUIManager
             onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
 #endif
             onQuit: () => _onExitGame?.Invoke());
-        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(() => ChangeScene(UIScene.StartMenu));
+        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(onBack: () => {_hostCancellation?.Cancel(); ChangeScene(UIScene.StartMenu);}, onHost: StartHosting);
         _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
             onResume: () => ChangeScene(UIScene.Playing),
             onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
@@ -189,6 +196,7 @@ public class GumUIManager
     public void Update(GameTime gameTime, InputManager inputManager)
     {
         System.ArgumentNullException.ThrowIfNull(inputManager);
+        CheckHosting();
         if (CurrentScene == UIScene.OptionsMenu && _actionWaitingForRebind.HasValue)
         {
             if (TryCaptureNewBinding(inputManager))
@@ -270,5 +278,34 @@ public class GumUIManager
     public void Draw()
     {
         GumService.Default.Draw();
+    }
+
+    private void StartHosting()
+    {
+        if(_hostTask != null)
+        {
+            return;
+        }
+        _hostCancellation = new CancellationTokenSource();
+        _hostTask = _coopHost.RunAsync(_hostCancellation.Token);
+        if(!_hostTask.IsCompleted)
+        {
+            Console.WriteLine("Waiting for a guest on 127.0.0.1:5050...");
+        }
+    }
+
+    private void CheckHosting()
+    {
+        if(_hostTask == null || !_hostTask.IsCompleted)
+        {
+            return;
+        }
+        if(_hostTask.IsFaulted)
+        {
+            Console.WriteLine($"Hosting failed: {_hostTask.Exception.GetBaseException().Message}");
+        }
+        _hostCancellation.Dispose();
+        _hostCancellation = null;
+        _hostTask = null;
     }
 }

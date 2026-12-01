@@ -37,14 +37,15 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(Action onBack)
+    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost)
     {
         var panel = CreateCenteredColumnPanel();
 
         var title = new Label { Text =  AppName};
         panel.AddChild(title);
 
-        var hostBtn = new Button { Text = "Host", Width = 220, Height = 40, IsEnabled = false};
+        var hostBtn = new Button { Text = "Host", Width = 220, Height = 40};
+        hostBtn.Click += (_, _) => onHost();
         panel.AddChild(hostBtn);
 
         var joinBtn = new Button { Text = "Join", Width = 220, Height = 40, IsEnabled = false};
