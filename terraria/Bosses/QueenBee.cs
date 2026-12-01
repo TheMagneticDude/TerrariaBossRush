@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using MonoGameLibrary.Graphics;
 using terraria.Bosses.States;
 using terraria.Entity;
+using terraria.Hitboxes;
 using terraria.Players;
 using terraria.Projectiles;
 using static terraria.Constants;
@@ -15,11 +16,16 @@ using MonoGameLibrary.Input;
 namespace terraria.Bosses;
 
 
-public class QueenBee : IBoss
+public class QueenBee : IBoss, IAuthoredCombatHitbox
 {
     public HealthComponent Health { get; } = new(TerrariaStats.QueenBeeHealth, invulnerabilityDuration: 0f);
     public int ContactDamage => TerrariaStats.QueenBeeContact;
     private readonly RotatedRectangleCollider _hitbox = new(Vector2.Zero, 1f, 1f);
+    private readonly RectangleHitbox _profileHitbox = new("Bosses/QueenBee");
+
+    RectangleHitbox IAuthoredCombatHitbox.CombatHitbox => CombatHitbox;
+
+    private RectangleHitbox CombatHitbox => _profileHitbox.ForSprite(_sprite, Position, _facingRight);
 
     public Vector2 Position { get; set; }
     public Vector2 Velocity {get; set;}
@@ -187,6 +193,12 @@ public class QueenBee : IBoss
         _sprite.CenterOrigin();
         SpriteEffects effect = _facingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
         HitFlash.Draw(spriteBatch, _sprite, Position, Health.IsHitFlashing, Health.Effects.Tint(_sprite.Color), effect);
-        Hitbox.DrawDebug(spriteBatch);
+        if (DEBUG.ShowHitboxes)
+        {
+            if (CombatHitbox is RectangleHitbox authoredHitbox)
+                authoredHitbox.DrawDebug(spriteBatch);
+            else
+                Hitbox.DrawDebug(spriteBatch);
+        }
     }
 }

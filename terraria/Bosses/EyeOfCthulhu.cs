@@ -5,18 +5,25 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGameLibrary.Graphics;
 using terraria.Entity;
+using terraria.Hitboxes;
 using System;
 
 using terraria.Bosses.States;
 
 namespace terraria.Bosses;
 
-public class EyeOfCthulhu: IBoss
+public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
 {
     public HealthComponent Health { get; } = new(TerrariaStats.EyeHealth, invulnerabilityDuration: 0f);
     public int ContactDamage => Health.CurrentHealth <= Health.MaxHealth / 2
         ? TerrariaStats.EyeSecondFormContact : TerrariaStats.EyeContact;
     private readonly RotatedRectangleCollider _hitbox = new(Vector2.Zero, 1f, 1f);
+
+    private readonly RectangleHitbox _profileHitbox = new("Bosses/Cthulhu");
+
+    RectangleHitbox IAuthoredCombatHitbox.CombatHitbox => CombatHitbox;
+
+    private RectangleHitbox CombatHitbox => _profileHitbox.ForSprite(_sprite, Position, _facingRight, Rotation);
 
     public Vector2 Position { get; set; }
     public Vector2 Velocity {get; set;}
@@ -191,6 +198,12 @@ public class EyeOfCthulhu: IBoss
         _sprite.CenterOrigin();
         SpriteEffects effect = _facingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
         HitFlash.Draw(spriteBatch, _sprite, Position, Health.IsHitFlashing, Health.Effects.Tint(_sprite.Color), effect, Rotation);
-        Hitbox.DrawDebug(spriteBatch);
+        if (DEBUG.ShowHitboxes)
+        {
+            if (CombatHitbox is RectangleHitbox authoredHitbox)
+                authoredHitbox.DrawDebug(spriteBatch);
+            else
+                Hitbox.DrawDebug(spriteBatch);
+        }
     }
 }

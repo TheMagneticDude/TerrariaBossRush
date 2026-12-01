@@ -5,6 +5,8 @@ namespace MonoGameLibrary.Graphics;
 
 public class Animation 
 {
+    public string AssetId { get; internal set; }
+
 
     /// <summary>
     /// The texture regions that make up the frames of this animation.  The order of the regions within the collection

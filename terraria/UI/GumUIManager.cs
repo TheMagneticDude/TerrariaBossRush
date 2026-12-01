@@ -20,7 +20,10 @@ public enum UIScene
     StartMenu,
     Playing,    
     EscapeMenu,  
-    OptionsMenu 
+    OptionsMenu,
+#if DEBUG
+    HitboxEditor
+#endif
 }
 
 public class GumUIManager
@@ -93,6 +96,12 @@ public class GumUIManager
         var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
         optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
         panel.AddChild(optionsBtn);
+
+#if DEBUG
+        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
+        editorBtn.Click += (_, _) => ChangeScene(UIScene.HitboxEditor);
+        panel.AddChild(editorBtn);
+#endif
 
         var quitBtn = new Button { Text = "Quit", Width = 220, Height = 40 };
         quitBtn.Click += (_, _) => _onExitGame?.Invoke();
@@ -242,6 +251,10 @@ public class GumUIManager
                 ChangeScene(UIScene.Playing);
             else if (CurrentScene == UIScene.OptionsMenu)
                 ChangeScene(_previousScene);
+#if DEBUG
+            else if (CurrentScene == UIScene.HitboxEditor)
+                ChangeScene(UIScene.StartMenu);
+#endif
         }
 
         GumService.Default.Update(gameTime);

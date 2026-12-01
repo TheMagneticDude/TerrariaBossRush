@@ -7,6 +7,7 @@ public class AnimatedSprite : Sprite
 {
 
     private int _currentFrame;
+    public int CurrentFrame => _currentFrame;
     private TimeSpan _elapsed;
     private Animation _animation;
 
