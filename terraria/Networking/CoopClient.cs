@@ -1,0 +1,37 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace terraria.Networking;
+
+internal sealed class CoopClient
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, 5050, cancellationToken).ConfigureAwait(false);
+
+        using NetworkStream stream = client.GetStream();
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        using var writer = new StreamWriter(stream, leaveOpen: true);
+
+        await writer.WriteLineAsync("hello".AsMemory(), cancellationToken).ConfigureAwait(false);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        var reply = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+        if (reply is null)
+        {
+            throw new IOException("The host disconnected before replying.");
+        }
+
+        if (reply != "welcome")
+        {
+            throw new IOException("The host sent an unexpected reply.");
+        }
+
+        Console.WriteLine($"Server replied: {reply}");
+    }
+}
