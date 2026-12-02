@@ -9,9 +9,9 @@ namespace terraria.Networking;
 
 internal sealed class CoopClient
 {
-    public async Task RunAsync(Action onConnected, CancellationToken cancellationToken)
+    public async Task RunAsync(Action onConnected, CoopPositions positions, CancellationToken cancellationToken)
     {
-        using var client = new TcpClient();
+        using var client = new TcpClient { NoDelay = true };
         await client.ConnectAsync(IPAddress.Loopback, 5050, cancellationToken).ConfigureAwait(false);
 
         using NetworkStream stream = client.GetStream();
@@ -45,9 +45,17 @@ internal sealed class CoopClient
         }
 
         Console.WriteLine("Server replied: pong");
-        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is string message)
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
-            Console.WriteLine($"Server sent: {message}");
+            await positions.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
+            var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+            if (message is null)
+            {
+                break;
+            }
+
+            positions.Receive(message);
         }
 
         Console.WriteLine("Host disconnected.");

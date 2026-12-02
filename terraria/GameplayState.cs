@@ -38,7 +38,10 @@ internal sealed class GameplayState : IDisposable
     private ContentManager _content;
 
     private sealed record CoopWorld(
-        RoomManager Room, BossManager Bosses, IPlayer Host, IPlayer Guest, Vector2 PreviousCameraPosition);
+        RoomManager Room, BossManager Bosses, Player Host, Player Guest, Vector2 PreviousCameraPosition)
+    {
+        public RemotePlayerInterpolation RemotePlayer { get; } = new();
+    }
 #if DEBUG
     private PlayerInput _scriptedInput;
     private int _scriptedTick;
@@ -171,9 +174,31 @@ internal sealed class GameplayState : IDisposable
         }
 #endif
 
-        // The co-op room stays at its initial state until movement messages are wired up.
-        if (!_gumUIManager.IsGamePaused && _coopWorld == null)
-        {//only run updates when unpaused
+        if (_gumUIManager.IsGamePaused)
+        {
+            return;
+        }
+
+        if (_coopWorld is { } coop && _coopSession.Role is { } role)
+        {
+            Player localPlayer = role == CoopRole.Host ? coop.Host : coop.Guest;
+            Player remotePlayer = role == CoopRole.Host ? coop.Guest : coop.Host;
+            if (_coopSession.TakeRemoteSnapshot() is { } remote)
+            {
+                coop.RemotePlayer.AddSnapshot(remote, gameTime.TotalGameTime);
+            }
+
+            coop.RemotePlayer.ApplyPose(remotePlayer, gameTime.TotalGameTime);
+            remotePlayer.AdvanceRemoteAnimation(gameTime);
+
+            coop.Room.ProcessWorldCollisions(localPlayer);
+            localPlayer.Update(gameTime);
+            _coopSession.PublishPlayerSnapshot(new CoopPositions.PlayerSnapshot(
+                localPlayer.Position, localPlayer.AnimationName, localPlayer.FacingRight, gameTime.TotalGameTime));
+            _worldHandler.Update(localPlayer.Position);
+        }
+        else if (_coopWorld == null)
+        {
             _roomManager.Update(_p1Input, gameTime);
 
             _bossManager.UpdateAll(gameTime, _player1.Position);
@@ -220,8 +245,11 @@ internal sealed class GameplayState : IDisposable
         }
 
         var projectiles = new ProjectileManager();
-        var host = PlayerFactory.Create(_content, _p1Input, projectiles);
-        var guest = PlayerFactory.Create(_content, new PlayerInput(_inputManager), projectiles);
+        var remoteInput = new PlayerInput(_inputManager);
+        var hostInput = role == CoopRole.Host ? _p1Input : remoteInput;
+        var guestInput = role == CoopRole.Guest ? _p1Input : remoteInput;
+        var host = PlayerFactory.Create(_content, hostInput, projectiles);
+        var guest = PlayerFactory.Create(_content, guestInput, projectiles);
         var bosses = new BossManager();
         var room = new RoomManager(new RoomFactory(), bosses, host, guest);
 

@@ -17,7 +17,7 @@ internal sealed class CoopSession : IDisposable
     private ConnectionAttempt _attempt;
 
     private sealed record ConnectionAttempt(
-        CoopRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake);
+        CoopRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake, CoopPositions Positions);
 
     public CoopRole? Role { get; private set; }
 
@@ -25,7 +25,7 @@ internal sealed class CoopSession : IDisposable
     public void Join() => Start(_client.RunAsync, CoopRole.Guest, "Connecting to 127.0.0.1:5050...");
 
     private void Start(
-        Func<Action, CancellationToken, Task> runAsync, CoopRole role, string waitingMessage)
+        Func<Action, CoopPositions, CancellationToken, Task> runAsync, CoopRole role, string waitingMessage)
     {
         if (_attempt != null)
         {
@@ -34,8 +34,9 @@ internal sealed class CoopSession : IDisposable
 
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource();
-        Task connection = runAsync(() => handshake.TrySetResult(), cancellation.Token);
-        _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task);
+        var positions = new CoopPositions();
+        Task connection = runAsync(() => handshake.TrySetResult(), positions, cancellation.Token);
+        _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, positions);
         if (!connection.IsCompleted)
         {
             Console.WriteLine(waitingMessage);
@@ -68,6 +69,10 @@ internal sealed class CoopSession : IDisposable
             Console.WriteLine($"Co-op connected as {Role}.");
         }
     }
+
+    public void PublishPlayerSnapshot(CoopPositions.PlayerSnapshot snapshot) => _attempt?.Positions.Publish(snapshot);
+
+    public CoopPositions.PlayerSnapshot TakeRemoteSnapshot() => _attempt?.Positions.TakeRemotePosition();
 
     public void Stop()
     {
