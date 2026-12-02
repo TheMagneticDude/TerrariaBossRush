@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Gum;
@@ -48,20 +46,16 @@ public class GumUIManager
     private Button _buttonWaitingForRebind = null;
     private readonly Dictionary<KeyAction, Button> _keybindButtons = new();
 
-    private readonly CoopHost _coopHost = new();
-    private readonly CoopClient _coopClient = new();
-    private CancellationTokenSource _coopCancellation;
-    private Task _coopTask;
-    private Task _coopConnected;
-    private string _coopOperation;
+    private readonly CoopSession _coopSession;
 
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
 
-    public GumUIManager(Game game, PlayerInput playerInput, Action onExitGame)
+    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, CoopSession coopSession)
     {
         _game = game;
         _playerInput = playerInput;
         _onExitGame = onExitGame;
+        _coopSession = coopSession;
     }
 
     public void Initialize()
@@ -83,18 +77,17 @@ public class GumUIManager
         _coopMenuRoot = GumUIBuilder.BuildCoopMenu(
             onBack: () =>
             {
-                _coopCancellation?.Cancel();
+                _coopSession.Stop();
                 ChangeScene(UIScene.StartMenu);
             },
-            onHost: () => StartCoopAttempt(
-                _coopHost.RunAsync, "Hosting", "Waiting for a guest on 127.0.0.1:5050..."),
-            onJoin: () => StartCoopAttempt(
-                _coopClient.RunAsync, "Joining", "Connecting to 127.0.0.1:5050..."));
+            onHost: _coopSession.Host,
+            onJoin: _coopSession.Join);
         _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
             onResume: () => ChangeScene(UIScene.Playing),
             onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
             onReturnToMainMenu: () =>
             {
+                _coopSession.Stop();
                 ChangeScene(UIScene.StartMenu);
                 GameStarted = false;
             });
@@ -208,7 +201,6 @@ public class GumUIManager
     public void Update(GameTime gameTime, InputManager inputManager)
     {
         System.ArgumentNullException.ThrowIfNull(inputManager);
-        CheckCoopAttempt();
         if (CurrentScene == UIScene.OptionsMenu && _actionWaitingForRebind.HasValue)
         {
             if (TryCaptureNewBinding(inputManager))
@@ -290,49 +282,5 @@ public class GumUIManager
     public void Draw()
     {
         GumService.Default.Draw();
-    }
-
-    private void StartCoopAttempt(
-        Func<Action, CancellationToken, Task> runAsync, string operation, string waitingMessage)
-    {
-        if (_coopTask != null)
-        {
-            return;
-        }
-
-        _coopCancellation = new CancellationTokenSource();
-        _coopOperation = operation;
-        var connected = new TaskCompletionSource();
-        _coopConnected = connected.Task;
-        _coopTask = runAsync(() => connected.TrySetResult(), _coopCancellation.Token);
-        if (!_coopTask.IsCompleted)
-        {
-            Console.WriteLine(waitingMessage);
-        }
-    }
-
-    private void CheckCoopAttempt()
-    {
-        if (_coopConnected?.IsCompletedSuccessfully == true)
-        {
-            Console.WriteLine("Co-op connected.");
-            _coopConnected = null;
-        }
-
-        if (_coopTask == null || !_coopTask.IsCompleted)
-        {
-            return;
-        }
-
-        if (_coopTask.IsFaulted)
-        {
-            Console.WriteLine($"{_coopOperation} failed: {_coopTask.Exception.GetBaseException().Message}");
-        }
-
-        _coopCancellation.Dispose();
-        _coopCancellation = null;
-        _coopTask = null;
-        _coopConnected = null;
-        _coopOperation = null;
     }
 }

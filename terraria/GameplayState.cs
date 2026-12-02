@@ -10,6 +10,7 @@ using terraria.Combat;
 using terraria.Bosses;
 using terraria.Items;
 using terraria.Music;
+using terraria.Networking;
 using terraria.Players;
 using terraria.Projectiles;
 using terraria.Weapons;
@@ -32,6 +33,12 @@ internal sealed class GameplayState : IDisposable
     private IPlayer _player1;
     private readonly PlayerInput _p1Input;
     private IPlayer _secondPlayer;
+    private readonly CoopSession _coopSession = new();
+    private CoopWorld _coopWorld;
+    private ContentManager _content;
+
+    private sealed record CoopWorld(
+        RoomManager Room, BossManager Bosses, IPlayer Host, IPlayer Guest, Vector2 PreviousCameraPosition);
 #if DEBUG
     private PlayerInput _scriptedInput;
     private int _scriptedTick;
@@ -45,7 +52,6 @@ internal sealed class GameplayState : IDisposable
     private UIManager _uiManager;
     private GumUIManager _gumUIManager;
 #if DEBUG
-    private ContentManager _content;
     private GraphicsDevice _graphicsDevice;
     private HitboxEditor _hitboxEditor;
 #endif
@@ -67,8 +73,8 @@ internal sealed class GameplayState : IDisposable
 
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice, Game game, Action onExitGame)
     {
-#if DEBUG
         _content = content;
+#if DEBUG
         _graphicsDevice = graphicsDevice;
 #endif
         LoadVisuals(content, graphicsDevice);
@@ -88,7 +94,7 @@ internal sealed class GameplayState : IDisposable
         _uiManager = new UIManager(content);
         InitializeRooms();
 
-        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame);
+        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _coopSession);
         _gumUIManager.Initialize();
     }
 
@@ -141,6 +147,7 @@ internal sealed class GameplayState : IDisposable
 
         _gumUIManager.Update(gameTime,_inputManager);
 
+        UpdateCoopSession();
         _music.Update(_gumUIManager.VolumeSetting);
 
 #if DEBUG
@@ -164,7 +171,8 @@ internal sealed class GameplayState : IDisposable
         }
 #endif
 
-        if (!_gumUIManager.IsGamePaused)
+        // The co-op room stays at its initial state until movement messages are wired up.
+        if (!_gumUIManager.IsGamePaused && _coopWorld == null)
         {//only run updates when unpaused
             _roomManager.Update(_p1Input, gameTime);
 
@@ -189,6 +197,52 @@ internal sealed class GameplayState : IDisposable
         }
     }
 
+    private void UpdateCoopSession()
+    {
+        _coopSession.Update();
+
+        if (_coopWorld != null && _coopSession.Role == null)
+        {
+            _worldHandler.CameraPosition = _coopWorld.PreviousCameraPosition;
+            _coopWorld = null;
+            if (_gumUIManager.CurrentScene != UIScene.StartMenu)
+            {
+                _gumUIManager.ChangeScene(UIScene.CoopMenu);
+                _gumUIManager.GameStarted = false;
+            }
+            return;
+        }
+
+        if (_coopWorld != null || _coopSession.Role is not { } role ||
+            _gumUIManager.CurrentScene != UIScene.CoopMenu)
+        {
+            return;
+        }
+
+        var projectiles = new ProjectileManager();
+        var host = PlayerFactory.Create(_content, _p1Input, projectiles);
+        var guest = PlayerFactory.Create(_content, new PlayerInput(_inputManager), projectiles);
+        var bosses = new BossManager();
+        var room = new RoomManager(new RoomFactory(), bosses, host, guest);
+
+        BossFactory.Instance.TargetPlayer = host;
+        BossFactory.Instance.Projectiles = projectiles;
+        try
+        {
+            room.LoadCurrentRoom();
+        }
+        finally
+        {
+            BossFactory.Instance.TargetPlayer = _player1;
+            BossFactory.Instance.Projectiles = _projectileManager;
+        }
+
+        _coopWorld = new CoopWorld(room, bosses, host, guest, _worldHandler.CameraPosition);
+        _worldHandler.CameraPosition = role == CoopRole.Host ? host.Position : guest.Position;
+        _gumUIManager.ChangeScene(UIScene.Playing);
+        _gumUIManager.GameStarted = true;
+    }
+
     public void Draw(GraphicsDevice graphicsDevice, SpriteBatch spriteBatch)
     {
 #if DEBUG
@@ -204,30 +258,32 @@ internal sealed class GameplayState : IDisposable
 
         DrawBackground(spriteBatch);
 
-
         if (_gumUIManager.GameStarted)
         {
+            var coop = _coopWorld;
+            var bosses = coop?.Bosses ?? _bossManager;
+            var room = coop?.Room ?? _roomManager;
+            var firstPlayer = coop?.Host ?? _player1;
+            var secondPlayer = coop?.Guest ?? _secondPlayer;
 
             spriteBatch.Begin(
                 samplerState: SamplerState.PointClamp,
-                transformMatrix: _worldHandler.GetTransformMatrix()
-            );
+                transformMatrix: _worldHandler.GetTransformMatrix());
 
-            _bossManager.DrawAll(spriteBatch, _statusEffectVisuals);
-
-            _player1.Draw(spriteBatch);
-            _secondPlayer?.Draw(spriteBatch);
-            _projectileManager.Draw(spriteBatch);
-            _roomManager.Draw(spriteBatch);
+            bosses.DrawAll(spriteBatch, _statusEffectVisuals);
+            firstPlayer.Draw(spriteBatch);
+            secondPlayer?.Draw(spriteBatch);
+            if (coop == null)
+            {
+                _projectileManager.Draw(spriteBatch);
+            }
+            room.Draw(spriteBatch);
 
             spriteBatch.End();
 
-            spriteBatch.Begin(
-            samplerState: SamplerState.PointClamp
-            );
-
-            _uiManager.Draw(spriteBatch, _player1, _bossManager);
-
+            var localPlayer = _coopSession.Role == CoopRole.Guest ? secondPlayer : firstPlayer;
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _uiManager.Draw(spriteBatch, localPlayer, bosses);
             spriteBatch.End();
         }
 
@@ -246,6 +302,7 @@ internal sealed class GameplayState : IDisposable
 
     public void Dispose()
     {
+        _coopSession.Dispose();
         if (_roomManager != null && _combatManager != null)
         {
             _roomManager.RoomLoaded -= _combatManager.Clear;
