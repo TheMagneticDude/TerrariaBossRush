@@ -272,4 +272,12 @@ public class MeshGenerator
         }
         _player.SetBlockContactEffect(effect);
     }
+
+    public void DEBUGHitbox(SpriteBatch sb)
+    {
+        foreach(CollisionSurface s in WorldMesh)
+        {
+            s.DrawDebug(sb);
+        }
+    }
 }

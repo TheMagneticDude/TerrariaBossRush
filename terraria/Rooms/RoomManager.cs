@@ -160,13 +160,6 @@ public class RoomManager
     }
 
 
-    private void DEBUGHitbox(SpriteBatch sb)
-    {
-        foreach(CollisionSurface s in _meshGenerator.WorldMesh)
-        {
-            s.DrawDebug(sb);
-        }
-    }
 
     public void DrawBlocks(SpriteBatch spriteBatch)
     {
@@ -182,7 +175,7 @@ public class RoomManager
 
         if (DEBUG.ShowHitboxes)
         {
-            DEBUGHitbox(spriteBatch);
+            _meshGenerator.DEBUGHitbox(spriteBatch);
         }
     }
 
