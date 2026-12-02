@@ -52,6 +52,7 @@ public class GumUIManager
     private readonly CoopClient _coopClient = new();
     private CancellationTokenSource _coopCancellation;
     private Task _coopTask;
+    private Task _coopConnected;
     private string _coopOperation;
 
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
@@ -292,7 +293,7 @@ public class GumUIManager
     }
 
     private void StartCoopAttempt(
-        Func<CancellationToken, Task> runAsync, string operation, string waitingMessage)
+        Func<Action, CancellationToken, Task> runAsync, string operation, string waitingMessage)
     {
         if (_coopTask != null)
         {
@@ -301,7 +302,9 @@ public class GumUIManager
 
         _coopCancellation = new CancellationTokenSource();
         _coopOperation = operation;
-        _coopTask = runAsync(_coopCancellation.Token);
+        var connected = new TaskCompletionSource();
+        _coopConnected = connected.Task;
+        _coopTask = runAsync(() => connected.TrySetResult(), _coopCancellation.Token);
         if (!_coopTask.IsCompleted)
         {
             Console.WriteLine(waitingMessage);
@@ -310,6 +313,12 @@ public class GumUIManager
 
     private void CheckCoopAttempt()
     {
+        if (_coopConnected?.IsCompletedSuccessfully == true)
+        {
+            Console.WriteLine("Co-op connected.");
+            _coopConnected = null;
+        }
+
         if (_coopTask == null || !_coopTask.IsCompleted)
         {
             return;
@@ -323,6 +332,7 @@ public class GumUIManager
         _coopCancellation.Dispose();
         _coopCancellation = null;
         _coopTask = null;
+        _coopConnected = null;
         _coopOperation = null;
     }
 }

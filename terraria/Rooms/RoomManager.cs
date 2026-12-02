@@ -22,7 +22,7 @@ public class RoomManager
     private readonly List<IBlock> _blocks;
     private List<SpecialBlock> _specialBlocks;
     private readonly BossManager _bossManager;
-    private readonly IPlayer _player;
+    private readonly IPlayer[] _players;
 
     public List<CollisionSurface> WorldMesh {get; set;} //contains all merged collision surfaces (this is to prevent internal collisions behaving weirdly)
 
@@ -37,12 +37,17 @@ public class RoomManager
     private int _currRoom;
 
     public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player)
+        : this(roomFactory, bossManager, player, null)
+    {
+    }
+
+    internal RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, IPlayer secondPlayer)
     {
         _roomFactory = roomFactory;
         _blocks = new List<IBlock>();
         _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
         _bossManager = bossManager;
-        _player = player;
+        _players = secondPlayer is null ? [player] : [player, secondPlayer];
         _currRoom = 0;
         WorldMesh = new List<CollisionSurface>();
     }
@@ -194,8 +199,11 @@ public class RoomManager
 
         _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
 
-        _player.Position = new Vector2(200, 450);
-        _player.Velocity = Vector2.Zero;
+        for (int i = 0; i < _players.Length; i++)
+        {
+            _players[i].Position = new Vector2(200 + i * 120, 450);
+            _players[i].Velocity = Vector2.Zero;
+        }
     }
 
     public void ResetRoom()
@@ -266,17 +274,20 @@ public class RoomManager
                 e.Hitbox.Update(e.Position);
             }
         }
-        UpdatePlayerGroundContact();
+        if (e is IPlayer player)
+        {
+            UpdatePlayerGroundContact(player);
+        }
     }
 
-    private void UpdatePlayerGroundContact()
+    private void UpdatePlayerGroundContact(IPlayer player)
     {
         // Rectangle bounds truncate subpixel movement. Keep floor contact when
         // gravity moves the feet less than one pixel, but never during a jump.
-        if (_player.Velocity.Y < 0 || _player.IsGrounded) return;
+        if (player.Velocity.Y < 0 || player.IsGrounded) return;
 
-        float feet = _player.Position.Y + _player.Hitbox.BoundingBox.Height;
-        Rectangle bounds = _player.Hitbox.BoundingBox;
+        float feet = player.Position.Y + player.Hitbox.BoundingBox.Height;
+        Rectangle bounds = player.Hitbox.BoundingBox;
         foreach (CollisionSurface surface in WorldMesh)
         {
             if (surface.VerticalOrientation) continue;
@@ -285,11 +296,11 @@ public class RoomManager
             if (bounds.Right > floor.Left && bounds.Left < floor.Right &&
                 gap >= -1f && gap <= 1f)
             {
-                _player.Position = new Vector2(_player.Position.X,
+                player.Position = new Vector2(player.Position.X,
                     floor.Top - bounds.Height);
-                _player.Velocity = new Vector2(_player.Velocity.X, 0f);
-                _player.IsGrounded = true;
-                _player.Hitbox.Update(_player.Position);
+                player.Velocity = new Vector2(player.Velocity.X, 0f);
+                player.IsGrounded = true;
+                player.Hitbox.Update(player.Position);
                 return;
             }
         }
@@ -420,12 +431,20 @@ public class RoomManager
 
     public void SpecialBlockCollision()
     {
+        foreach (IPlayer player in _players)
+        {
+            ApplySpecialBlockContact(player);
+        }
+    }
+
+    private void ApplySpecialBlockContact(IPlayer player)
+    {
         // Use the resolved position, including a one-pixel probe below the feet.
-        _player.SpecialHitbox.Update(_player.Position);
+        player.SpecialHitbox.Update(player.Position);
         PlayerMovementEffects effect = PlayerMovementEffects.None;
         foreach(SpecialBlock sb in _specialBlocks)
         {
-            if (_player.SpecialHitbox.Intersects(sb.Hitbox))
+            if (player.SpecialHitbox.Intersects(sb.Hitbox))
             {
                 if (effect != PlayerMovementEffects.Burning)
                 {
@@ -433,7 +452,7 @@ public class RoomManager
                 }
             }
         }
-        _player.SetBlockContactEffect(effect);
+        player.SetBlockContactEffect(effect);
     }
 
     public void Update(PlayerInput input, GameTime gameTime)
@@ -457,7 +476,11 @@ public class RoomManager
         
         UpdateBlocks(gameTime);
 
-        ProcessWorldCollisions(_player);
+        foreach (IPlayer player in _players)
+        {
+            ProcessWorldCollisions(player);
+        }
+
         bool bossAlive = false;
         foreach(IBoss b in _bossManager.Bosses)
         {

@@ -31,6 +31,11 @@ internal sealed class GameplayState : IDisposable
     private readonly InputManager _inputManager;
     private IPlayer _player1;
     private readonly PlayerInput _p1Input;
+    private IPlayer _secondPlayer;
+#if DEBUG
+    private PlayerInput _scriptedInput;
+    private int _scriptedTick;
+#endif
 
     private MusicPlayer _music;
 
@@ -70,6 +75,13 @@ internal sealed class GameplayState : IDisposable
         LoadEntityTextures(content);
         _bossManager = new BossManager();
         _player1 = PlayerFactory.Create(content, _p1Input, _projectileManager);
+#if DEBUG
+        if (Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--test-coop-movement"))
+        {
+            _scriptedInput = new PlayerInput(_inputManager);
+            _secondPlayer = PlayerFactory.Create(content, _scriptedInput, _projectileManager);
+        }
+#endif
         BossFactory.Instance.TargetPlayer = _player1;
         BossFactory.Instance.Projectiles = _projectileManager;
         StartMusic(content);
@@ -100,7 +112,7 @@ internal sealed class GameplayState : IDisposable
 
     private void InitializeRooms()
     {
-        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1);
+        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1, _secondPlayer);
         _combatManager = new CombatManager(_projectileManager);
         _roomManager.RoomLoaded += _combatManager.Clear;
         _roomManager.LoadCurrentRoom();
@@ -160,6 +172,17 @@ internal sealed class GameplayState : IDisposable
 
             // Player may spawn projectiles during this update.
             _player1.Update(gameTime);
+#if DEBUG
+            if (_scriptedInput != null)
+            {
+                int phase = _scriptedTick++ % 120;
+                _scriptedInput.SetMovement(
+                    left: phase >= 60 && phase < 76,
+                    right: phase < 16,
+                    jump: phase >= 20 && phase < 40);
+            }
+#endif
+            _secondPlayer?.Update(gameTime);
             _combatManager.Update(gameTime, _player1, _bossManager.Bosses, _roomManager.WorldMesh);
 
             _worldHandler.Update(_player1.Position);
@@ -193,6 +216,7 @@ internal sealed class GameplayState : IDisposable
             _bossManager.DrawAll(spriteBatch, _statusEffectVisuals);
 
             _player1.Draw(spriteBatch);
+            _secondPlayer?.Draw(spriteBatch);
             _projectileManager.Draw(spriteBatch);
             _roomManager.Draw(spriteBatch);
 
