@@ -100,8 +100,13 @@ public class PlayerInput
         return KeyBinds.TryGetValue(action, out var group) && group.IsPressed;
     }
 
+    internal bool IsRankedRace { get; set; }
+
     public bool IsNewPress(KeyAction action)
     {
+        if (IsRankedRace && action is KeyAction.Reset or KeyAction.TakeDamage or KeyAction.NextRoom or KeyAction.PreviousRoom)
+            return false;
+
         return KeyBinds.TryGetValue(action, out var group) && group.IsNewPress;
     }
 

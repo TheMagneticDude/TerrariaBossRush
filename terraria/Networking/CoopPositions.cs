@@ -1,14 +1,12 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using terraria.Players;
 
 namespace terraria.Networking;
 
-internal sealed class CoopPositions
+internal sealed class CoopPositions : ISnapshotExchange
 {
     internal sealed record PlayerSnapshot(
         Vector2 Position, string AnimationName, bool FacingRight, TimeSpan SampleTime);
@@ -61,7 +59,7 @@ internal sealed class CoopPositions
         }
     }
 
-    public async Task WriteLocalAsync(StreamWriter writer, CancellationToken cancellationToken)
+    public string FormatLocal()
     {
         PlayerSnapshot snapshot;
         lock (_positionLock)
@@ -70,10 +68,7 @@ internal sealed class CoopPositions
         }
 
         // A bare position message means the game has yet to publish its first coordinates.
-        string message = snapshot is null
-            ? "position"
+        return snapshot is null ? "position"
             : FormattableString.Invariant($"position {snapshot.Position.X:R} {snapshot.Position.Y:R} {snapshot.AnimationName} {(snapshot.FacingRight ? 1 : 0)} {snapshot.SampleTime.Ticks}");
-        await writer.WriteLineAsync(message.AsMemory(), cancellationToken).ConfigureAwait(false);
-        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 }

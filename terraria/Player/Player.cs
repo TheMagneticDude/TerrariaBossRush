@@ -204,8 +204,7 @@ public class Player : IPlayer
         HandleHealthInput();
         if (Input.IsNewPress(KeyAction.Reset))
         {
-            _health.Reset();
-            _mana.Reset();
+            ResetVitals();
         }
 
         if (Input.IsNewPress(KeyAction.TakeDamage))
@@ -235,6 +234,12 @@ public class Player : IPlayer
         UpdateColliders();
 
         UpdateAnimation(gameTime);
+    }
+
+    internal void ResetVitals()
+    {
+        _health.Reset();
+        _mana.Reset();
     }
 
     private void HandleHealthInput()

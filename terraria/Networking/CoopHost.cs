@@ -9,10 +9,10 @@ namespace terraria.Networking;
 
 internal sealed class CoopHost
 {
-    public async Task RunAsync(Action onConnected, CoopPositions positions, CancellationToken cancellationToken)
+    public async Task RunAsync(Action onConnected, int port, ISnapshotExchange exchange, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var listener = new TcpListener(IPAddress.Loopback, 5050);
+        var listener = new TcpListener(IPAddress.Loopback, port);
 
         try
         {
@@ -46,8 +46,8 @@ internal sealed class CoopHost
                     continue;
                 }
 
-                positions.Receive(request);
-                await positions.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
+                exchange.Receive(request);
+                await exchange.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
             }
 
             Console.WriteLine("Guest disconnected.");

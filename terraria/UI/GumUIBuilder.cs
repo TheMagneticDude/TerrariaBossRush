@@ -37,7 +37,7 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost, Action onJoin)
+    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost, Action onJoin, out Label status)
     {
         var panel = CreateCenteredColumnPanel();
 
@@ -56,6 +56,9 @@ internal static class GumUIBuilder
         backBtn.Click += (_, _) => onBack();
         panel.AddChild(backBtn);
 
+        status = new Label { Text = string.Empty };
+        panel.AddChild(status);
+
         SetButtonColors(panel, Color.DimGray);
 
         return panel;
@@ -64,6 +67,7 @@ internal static class GumUIBuilder
     internal static FrameworkElement BuildStartMenu(
         Action onStart,
         Action onOpenCoop,
+        Action onOpenVersus,
         Action onOpenOptions,
 #if DEBUG
         Action onOpenEditor,
@@ -82,6 +86,10 @@ internal static class GumUIBuilder
         var coopBtn = new Button { Text = "Co-Op", Width = 220, Height = 40 };
         coopBtn.Click += (_, _) => onOpenCoop();
         panel.AddChild(coopBtn);
+
+        var versusBtn = new Button { Text = "VS Mode", Width = 220, Height = 40 };
+        versusBtn.Click += (_, _) => onOpenVersus();
+        panel.AddChild(versusBtn);
 
         var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
         optionsBtn.Click += (_, _) => onOpenOptions();

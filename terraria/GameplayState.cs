@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Media;
@@ -30,11 +32,20 @@ internal sealed class GameplayState : IDisposable
     private BossManager _bossManager;
 
     private readonly InputManager _inputManager;
-    private IPlayer _player1;
+    private Player _player1;
     private readonly PlayerInput _p1Input;
-    private IPlayer _secondPlayer;
+    private Player _secondPlayer;
     private readonly CoopSession _coopSession = new();
     private CoopWorld _coopWorld;
+    private RaceWorld _raceWorld;
+
+    private sealed record RaceWorld(
+        RoomManager Room, BossManager Bosses, Player Player, ProjectileManager Projectiles,
+        CombatManager Combat, Vector2 PreviousCameraPosition, RaceMatch Match)
+    {
+        public bool RemoteRecorded { get; set; }
+        public bool SaveFailed { get; set; }
+    }
     private ContentManager _content;
 
     private sealed record CoopWorld(
@@ -97,8 +108,16 @@ internal sealed class GameplayState : IDisposable
         _uiManager = new UIManager(content);
         InitializeRooms();
 
-        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _coopSession);
+        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _coopSession, ResetCompletedRush);
         _gumUIManager.Initialize();
+    }
+
+    private void ResetCompletedRush()
+    {
+        _roomManager.ResetRoom();
+        _player1.ResetVitals();
+        _secondPlayer?.ResetVitals();
+        _worldHandler.CameraPosition = _player1.Position;
     }
 
     private void LoadVisuals(ContentManager content, GraphicsDevice graphicsDevice)
@@ -151,6 +170,7 @@ internal sealed class GameplayState : IDisposable
         _gumUIManager.Update(gameTime,_inputManager);
 
         UpdateCoopSession();
+        UpdateRace(gameTime);
         _music.Update(_gumUIManager.VolumeSetting);
 
 #if DEBUG
@@ -174,7 +194,7 @@ internal sealed class GameplayState : IDisposable
         }
 #endif
 
-        if (_gumUIManager.IsGamePaused)
+        if (_raceWorld != null || _gumUIManager.IsGamePaused)
         {
             return;
         }
@@ -219,8 +239,132 @@ internal sealed class GameplayState : IDisposable
             _combatManager.Update(gameTime, _player1, _bossManager.Bosses, _roomManager.WorldMesh);
 
             _worldHandler.Update(_player1.Position);
+
+            if (!_player1.IsDead && _roomManager.IsRushComplete)
+            {
+                _gumUIManager.ChangeScene(UIScene.Victory);
+            }
         }
     }
+
+    private void UpdateRace(GameTime gameTime)
+    {
+        if (_coopSession.Role is not { } role || _coopSession.LocalRace is not { } local)
+        {
+            if (_raceWorld != null)
+                LeaveRace();
+            return;
+        }
+
+        if (_coopSession.RemoteRace is not { } remote)
+            return;
+
+        var race = _raceWorld ?? BeginRace(new RaceMatch(role, local));
+        race.Match.Advance(remote);
+        if (race.Match.Local.State == RaceState.Running && !_gumUIManager.IsGamePaused)
+        {
+            race.Room.Update(_p1Input, gameTime);
+            race.Bosses.UpdateAll(gameTime, race.Player.Position);
+            race.Player.Update(gameTime);
+            race.Combat.Update(gameTime, race.Player, race.Bosses.Bosses, race.Room.WorldMesh);
+            _worldHandler.Update(race.Player.Position);
+            race.Match.UpdateProgress(race.Room.CurrentStage, race.Player.IsDead, race.Room.IsRushComplete);
+        }
+
+        if (race.Match.Local != local)
+        {
+            _coopSession.PublishRace(race.Match.Local);
+            if (role == CoopRole.Host && race.Match.Local.State == RaceState.Finished)
+                RecordRaceResult(race, race.Match.Local);
+        }
+
+        if (role == CoopRole.Host && !race.RemoteRecorded && remote.State == RaceState.Finished)
+        {
+            race.RemoteRecorded = true;
+            RecordRaceResult(race, remote);
+        }
+
+        _gumUIManager.SetRaceHud(RaceStatus(race, remote));
+    }
+
+    private RaceWorld BeginRace(RaceMatch match)
+    {
+        var projectiles = new ProjectileManager();
+        var player = PlayerFactory.Create(_content, _p1Input, projectiles);
+        var bosses = new BossManager();
+        var room = new RoomManager(new RoomFactory(player, projectiles), bosses, player);
+        var combat = new CombatManager(projectiles);
+        room.RoomLoaded += combat.Clear;
+
+        room.LoadCurrentRoom();
+
+        _raceWorld = new RaceWorld(room, bosses, player, projectiles, combat, _worldHandler.CameraPosition, match);
+        _worldHandler.CameraPosition = player.Position;
+        _p1Input.IsRankedRace = true;
+        _gumUIManager.ChangeScene(UIScene.Playing);
+        _gumUIManager.GameStarted = true;
+        return _raceWorld;
+    }
+
+    private void LeaveRace()
+    {
+        _worldHandler.CameraPosition = _raceWorld.PreviousCameraPosition;
+        _raceWorld = null;
+        _p1Input.IsRankedRace = false;
+        _gumUIManager.SetRaceHud(null);
+        _gumUIManager.GameStarted = false;
+        if (_gumUIManager.CurrentScene != UIScene.StartMenu)
+            _gumUIManager.ChangeScene(UIScene.VersusLobby);
+    }
+
+    private static void RecordRaceResult(RaceWorld race, RaceSnapshot result)
+    {
+        try
+        {
+            RaceLeaderboard.Record(result);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            race.SaveFailed = true;
+        }
+    }
+
+    private static string RaceStatus(RaceWorld race, RaceSnapshot remote)
+    {
+        RaceSnapshot local = race.Match.Local;
+        TimeSpan elapsed = race.Match.Elapsed;
+        if (local.State == RaceState.Ready)
+            return "Waiting for race start...";
+        if (local.State == RaceState.Countdown)
+            return $"Starting in {Math.Max(1, Math.Ceiling(-elapsed.TotalSeconds))}";
+
+        long ticks = elapsed.Ticks;
+        string status = $"{RaceLeaderboard.FormatTime(ticks)}   |   Boss room {local.Stage}/{race.Room.StageCount}" +
+            $"\n{local.Username}: {DescribeRaceResult(local)}   |   {remote.Username}: {DescribeRaceResult(remote)}";
+
+        string result = local.ResultAgainst(remote) switch
+        {
+            RaceResult.LocalWin => $"{local.Username} wins",
+            RaceResult.RemoteWin => $"{remote.Username} wins",
+            RaceResult.Tie => "Tie",
+            RaceResult.NoFinishers => "Neither player finished",
+            _ => null
+        };
+
+        if (result != null)
+            status += $"\n{result}   |   Esc for menu";
+        else if (local.IsTerminal)
+            status += "\nWaiting for opponent to finish...";
+
+        return race.SaveFailed ? status + "\nCould not save leaderboard." : status;
+    }
+
+    private static string DescribeRaceResult(RaceSnapshot result) => result.State switch
+    {
+        RaceState.Finished => RaceLeaderboard.FormatTime(result.ElapsedTicks),
+        RaceState.Died => "DNF",
+        _ => $"Room {result.Stage}"
+    };
 
     private void UpdateCoopSession()
     {
@@ -288,34 +432,47 @@ internal sealed class GameplayState : IDisposable
 
         if (_gumUIManager.GameStarted)
         {
-            var coop = _coopWorld;
-            var bosses = coop?.Bosses ?? _bossManager;
-            var room = coop?.Room ?? _roomManager;
-            var firstPlayer = coop?.Host ?? _player1;
-            var secondPlayer = coop?.Guest ?? _secondPlayer;
+            var view = GetRenderView();
 
             spriteBatch.Begin(
                 samplerState: SamplerState.PointClamp,
                 transformMatrix: _worldHandler.GetTransformMatrix());
 
-            bosses.DrawAll(spriteBatch, _statusEffectVisuals);
-            firstPlayer.Draw(spriteBatch);
-            secondPlayer?.Draw(spriteBatch);
-            if (coop == null)
-            {
-                _projectileManager.Draw(spriteBatch);
-            }
-            room.Draw(spriteBatch);
+            view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
+            view.FirstPlayer.Draw(spriteBatch);
+            view.SecondPlayer?.Draw(spriteBatch);
+            view.Projectiles?.Draw(spriteBatch);
+            view.Room.Draw(spriteBatch);
 
             spriteBatch.End();
 
-            var localPlayer = _coopSession.Role == CoopRole.Guest ? secondPlayer : firstPlayer;
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            _uiManager.Draw(spriteBatch, localPlayer, bosses);
+            _uiManager.Draw(spriteBatch, view.LocalPlayer, view.Bosses, view.Overlay);
             spriteBatch.End();
         }
 
         _gumUIManager.Draw();
+    }
+
+    private readonly record struct RenderView(
+        RoomManager Room, BossManager Bosses, Player FirstPlayer, Player SecondPlayer,
+        Player LocalPlayer, ProjectileManager Projectiles, HudOverlay Overlay);
+
+    private RenderView GetRenderView()
+    {
+        if (_raceWorld is { } race)
+            return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, HudOverlay.None);
+
+        if (_coopWorld is { } coop)
+        {
+            Player local = _coopSession.Role == CoopRole.Guest ? coop.Guest : coop.Host;
+            return new(coop.Room, coop.Bosses, coop.Host, coop.Guest, local, null,
+                local.IsDead ? HudOverlay.Death : HudOverlay.None);
+        }
+
+        var overlay = _gumUIManager.CurrentScene == UIScene.Victory ? HudOverlay.Victory :
+            _player1.IsDead ? HudOverlay.Death : HudOverlay.None;
+        return new(_roomManager, _bossManager, _player1, _secondPlayer, _player1, _projectileManager, overlay);
     }
 
     private void DrawBackground(SpriteBatch spriteBatch)

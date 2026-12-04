@@ -10,6 +10,8 @@ internal enum CoopRole
     Guest
 }
 
+internal enum MultiplayerMode { Coop, Versus }
+
 internal sealed class CoopSession : IDisposable
 {
     private readonly CoopHost _host = new();
@@ -17,29 +19,38 @@ internal sealed class CoopSession : IDisposable
     private ConnectionAttempt _attempt;
 
     private sealed record ConnectionAttempt(
-        CoopRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake, CoopPositions Positions);
+        CoopRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake, ISnapshotExchange Exchange);
 
     public CoopRole? Role { get; private set; }
+    public string StatusText { get; private set; } = string.Empty;
 
-    public void Host() => Start(_host.RunAsync, CoopRole.Host, "Waiting for a guest on 127.0.0.1:5050...");
-    public void Join() => Start(_client.RunAsync, CoopRole.Guest, "Connecting to 127.0.0.1:5050...");
+    public void Host() => Start(CoopRole.Host, MultiplayerMode.Coop);
+    public void Join() => Start(CoopRole.Guest, MultiplayerMode.Coop);
+    public void HostRace(string username) => Start(CoopRole.Host, MultiplayerMode.Versus, username);
+    public void JoinRace(string username) => Start(CoopRole.Guest, MultiplayerMode.Versus, username);
 
-    private void Start(
-        Func<Action, CoopPositions, CancellationToken, Task> runAsync, CoopRole role, string waitingMessage)
+    private void Start(CoopRole role, MultiplayerMode mode, string username = null)
     {
         if (_attempt != null)
         {
             return;
         }
 
+        StatusText = role == CoopRole.Host ? "Waiting for a guest..." : "Connecting to host...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource();
-        var positions = new CoopPositions();
-        Task connection = runAsync(() => handshake.TrySetResult(), positions, cancellation.Token);
-        _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, positions);
+        int port = mode == MultiplayerMode.Versus ? 5051 : 5050;
+        ISnapshotExchange exchange = mode == MultiplayerMode.Versus
+            ? new RaceSnapshotExchange(username)
+            : new CoopPositions();
+        void OnConnected() => handshake.TrySetResult();
+        Task connection = role == CoopRole.Host
+            ? _host.RunAsync(OnConnected, port, exchange, cancellation.Token)
+            : _client.RunAsync(OnConnected, port, exchange, cancellation.Token);
+        _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange);
         if (!connection.IsCompleted)
         {
-            Console.WriteLine(waitingMessage);
+            Console.WriteLine(StatusText);
         }
     }
 
@@ -57,6 +68,12 @@ internal sealed class CoopSession : IDisposable
                 Console.WriteLine($"Co-op {attempt.Role}: {attempt.Connection.Exception.GetBaseException().Message}");
             }
 
+            if (!attempt.Cancellation.IsCancellationRequested)
+            {
+                StatusText = Role.HasValue ? "Peer disconnected." :
+                    attempt.Role == CoopRole.Host ? "Could not host. Try again." : "Could not connect. Try again.";
+            }
+
             Role = null;
             attempt.Cancellation.Dispose();
             _attempt = null;
@@ -66,16 +83,25 @@ internal sealed class CoopSession : IDisposable
         if (Role == null && !attempt.Cancellation.IsCancellationRequested && attempt.Handshake.IsCompletedSuccessfully)
         {
             Role = attempt.Role;
+            StatusText = string.Empty;
             Console.WriteLine($"Co-op connected as {Role}.");
         }
     }
 
-    public void PublishPlayerSnapshot(CoopPositions.PlayerSnapshot snapshot) => _attempt?.Positions.Publish(snapshot);
+    private CoopPositions Positions => _attempt?.Exchange as CoopPositions;
+    private RaceSnapshotExchange Race => _attempt?.Exchange as RaceSnapshotExchange;
 
-    public CoopPositions.PlayerSnapshot TakeRemoteSnapshot() => _attempt?.Positions.TakeRemotePosition();
+    public void PublishPlayerSnapshot(CoopPositions.PlayerSnapshot snapshot) => Positions?.Publish(snapshot);
+
+    public CoopPositions.PlayerSnapshot TakeRemoteSnapshot() => Positions?.TakeRemotePosition();
+
+    public RaceSnapshot LocalRace => Race?.Local;
+    public RaceSnapshot RemoteRace => Race?.Remote;
+    public void PublishRace(RaceSnapshot snapshot) => Race?.Publish(snapshot);
 
     public void Stop()
     {
+        StatusText = string.Empty;
         Role = null;
         _attempt?.Cancellation.Cancel();
     }

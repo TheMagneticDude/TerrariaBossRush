@@ -21,6 +21,8 @@ public enum UIScene
     Playing,    
     EscapeMenu,  
     OptionsMenu,
+    Victory,
+    VersusLobby,
 #if DEBUG
     HitboxEditor
 #endif
@@ -31,6 +33,7 @@ public class GumUIManager
     private readonly Game _game;
     private readonly PlayerInput _playerInput;
     private readonly Action _onExitGame;
+    private readonly Action _onLeaveVictory;
 
     public UIScene CurrentScene { get; private set; } = UIScene.StartMenu;
     public bool GameStarted {get;set;} = false;
@@ -39,6 +42,9 @@ public class GumUIManager
 
     private FrameworkElement _startMenuRoot;
     private FrameworkElement _coopMenuRoot;
+    private Label _coopStatus;
+    private VersusLobby _versusLobby;
+    private Label _raceHud;
     private FrameworkElement _escapeMenuRoot;
     private FrameworkElement _optionsMenuRoot;
 
@@ -50,12 +56,14 @@ public class GumUIManager
 
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
 
-    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, CoopSession coopSession)
+    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, CoopSession coopSession,
+        Action onLeaveVictory)
     {
         _game = game;
         _playerInput = playerInput;
         _onExitGame = onExitGame;
         _coopSession = coopSession;
+        _onLeaveVictory = onLeaveVictory;
     }
 
     public void Initialize()
@@ -69,6 +77,7 @@ public class GumUIManager
                 GameStarted = true;
             },
             onOpenCoop: () => ChangeScene(UIScene.CoopMenu),
+            onOpenVersus: () => ChangeScene(UIScene.VersusLobby),
             onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
 #if DEBUG
             onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
@@ -81,7 +90,8 @@ public class GumUIManager
                 ChangeScene(UIScene.StartMenu);
             },
             onHost: _coopSession.Host,
-            onJoin: _coopSession.Join);
+            onJoin: _coopSession.Join,
+            status: out _coopStatus);
         _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
             onResume: () => ChangeScene(UIScene.Playing),
             onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
@@ -92,6 +102,11 @@ public class GumUIManager
                 GameStarted = false;
             });
         _optionsMenuRoot = BuildOptionsMenu();
+        _versusLobby = new VersusLobby(_coopSession, () => ChangeScene(UIScene.StartMenu));
+        _raceHud = new Label();
+        _raceHud.AddToRoot();
+        _raceHud.Visual.Anchor(Anchor.Top);
+        _raceHud.Visual.Y = 12;
 
         ChangeScene(UIScene.StartMenu);
     }
@@ -112,6 +127,16 @@ public class GumUIManager
         _coopMenuRoot.IsVisible = CurrentScene == UIScene.CoopMenu;
         _escapeMenuRoot.IsVisible = CurrentScene == UIScene.EscapeMenu;
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
+        _versusLobby.SetVisible(CurrentScene == UIScene.VersusLobby);
+        _raceHud.IsVisible = false;
+    }
+
+    internal void SetRaceHud(string text)
+    {
+        _raceHud.IsVisible = !string.IsNullOrEmpty(text) &&
+            CurrentScene is UIScene.Playing or UIScene.EscapeMenu or UIScene.OptionsMenu;
+        if (_raceHud.IsVisible)
+            _raceHud.Text = text;
     }
 
     private FrameworkElement BuildOptionsMenu()
@@ -201,6 +226,14 @@ public class GumUIManager
     public void Update(GameTime gameTime, InputManager inputManager)
     {
         System.ArgumentNullException.ThrowIfNull(inputManager);
+        if (CurrentScene == UIScene.Victory && inputManager.Keyboard.WasKeyJustPressed(Keys.Enter))
+        {
+            _onLeaveVictory();
+            GameStarted = false;
+            ChangeScene(UIScene.StartMenu);
+            return;
+        }
+
         if (CurrentScene == UIScene.OptionsMenu && _actionWaitingForRebind.HasValue)
         {
             if (TryCaptureNewBinding(inputManager))
@@ -281,6 +314,14 @@ public class GumUIManager
 
     public void Draw()
     {
+        if (CurrentScene == UIScene.CoopMenu && _coopStatus.Text != _coopSession.StatusText)
+        {
+            _coopStatus.Text = _coopSession.StatusText;
+        }
+
+        if (CurrentScene == UIScene.VersusLobby)
+            _versusLobby.RefreshStatus();
+
         GumService.Default.Draw();
     }
 }

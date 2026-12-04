@@ -9,6 +9,8 @@ using terraria.Players;
 
 namespace terraria.UI;
 
+public enum HudOverlay { None, Death, Victory }
+
 public class UIManager
 {
     private HotbarUI _hotbarUI;
@@ -36,7 +38,7 @@ public class UIManager
 );
     }
 
-    public void Draw(SpriteBatch spriteBatch, IPlayer player, BossManager bossManager)
+    public void Draw(SpriteBatch spriteBatch, IPlayer player, BossManager bossManager, HudOverlay overlay)
     {
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(spriteBatch);
@@ -63,16 +65,22 @@ public class UIManager
             _swiftnessIcon.Draw(spriteBatch);
         }
 
-        if (player.IsDead)
+        if (overlay == HudOverlay.Death)
         {
             DeathOverlay.Draw(spriteBatch, _blankTexture);
         }
+
         if (bossManager.Bosses.Count > 0 && bossManager.CurrentHealth > 0)
         {
             _bossHealthBar.Draw(
             spriteBatch,
             bossManager.CurrentHealth,
             bossManager.MaxHealth);
+        }
+
+        if (overlay == HudOverlay.Victory)
+        {
+            DeathOverlay.DrawVictory(spriteBatch, _blankTexture);
         }
     }
 

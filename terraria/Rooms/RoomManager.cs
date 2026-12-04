@@ -36,6 +36,14 @@ public class RoomManager
 
     private int _currRoom;
 
+    internal int CurrentStage => _currRoom + 1;
+    internal int StageCount => _roomFiles.Length;
+
+    internal bool IsRushComplete =>
+        _currRoom == _roomFiles.Length - 1 &&
+        _bossManager.Bosses.Count > 0 &&
+        _bossManager.CurrentHealth == 0;
+
     public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player)
         : this(roomFactory, bossManager, player, null)
     {
