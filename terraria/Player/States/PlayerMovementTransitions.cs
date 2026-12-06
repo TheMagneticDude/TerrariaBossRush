@@ -4,13 +4,19 @@ namespace terraria.Players.States;
 
 internal static class PlayerMovementTransitions
 {
+    private const int JumpsAllowed = 2;
+
+    public static bool CanJump(Player player)
+    {
+        return player.JumpsUsed < JumpsAllowed;
+    }
     public static void UpdateGroundedState(Player player)
     {
         if (!player.IsGrounded)
         {
             player.ChangeState(Player.PlayerState.Fall);
         }
-        else if (player.Input.IsPressed(KeyAction.MoveUp))
+        else if (player.Input.IsNewPress(KeyAction.MoveUp))
         {
             player.ChangeState(Player.PlayerState.Jump);
         }
@@ -24,6 +30,7 @@ internal static class PlayerMovementTransitions
     {
         if (player.IsGrounded)
         {
+            player.JumpsUsed = 0;
             ChangeToGroundMovement(player);
         }
     }

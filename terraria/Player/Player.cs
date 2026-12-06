@@ -38,6 +38,8 @@ public class Player : IPlayer
     public ICollider SpecialHitbox { get; }
 
     internal AnimatedSprite Sprite { get; private set; }
+
+    internal int JumpsUsed { get; set; }
     public bool IsGrounded { get; set; }
     private PlayerMovementEffects _blockContactEffect;
 
@@ -191,6 +193,13 @@ public class Player : IPlayer
     public void Swiftness(float duration)
     {
         _buffs.Swiftness(duration);
+    }
+
+    internal void Jump()
+    {
+        Velocity = new Vector2(Velocity.X, JumpStrength);
+        IsGrounded = false;
+        JumpsUsed++;
     }
     
 

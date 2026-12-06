@@ -25,6 +25,13 @@ internal sealed class FallState : IState
         // Allow horizontal control while in the air.
         _player.HandleHorizontalMovement();
 
+        if(PlayerMovementTransitions.CanJump(_player) 
+            && _player.Input.IsNewPress(KeyAction.MoveUp))
+        {
+            _player.ChangeState(Player.PlayerState.Jump);
+            return;
+        }
+
         PlayerMovementTransitions.LandIfGrounded(_player);
     }
 }

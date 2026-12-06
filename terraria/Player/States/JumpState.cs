@@ -15,8 +15,7 @@ internal sealed class JumpState : IState
     public void Enter()
     {
         _player.SetAnimation("Jump");
-        _player.Velocity = new Vector2(_player.Velocity.X, Player.JumpStrength);
-        _player.IsGrounded = false;
+        _player.Jump();
     }
 
     public void Exit()
