@@ -5,9 +5,9 @@ using terraria.Players;
 
 namespace terraria.Networking;
 
-internal sealed class RemotePlayerInterpolation
+internal sealed class RemotePlayerInterpolation(bool isOnline)
 {
-    private static readonly TimeSpan DisplayDelay = TimeSpan.FromMilliseconds(75);
+    private readonly TimeSpan _displayDelay = TimeSpan.FromMilliseconds(isOnline ? 110 : 75);
 
     private readonly Queue<CoopPositions.PlayerSnapshot> _upcoming = new();
     private CoopPositions.PlayerSnapshot _previous;
@@ -40,7 +40,7 @@ internal sealed class RemotePlayerInterpolation
             return;
         }
 
-        double displayTime = (now - DisplayDelay).TotalSeconds + _senderTimeOffsetSeconds;
+        double displayTime = (now - _displayDelay).TotalSeconds + _senderTimeOffsetSeconds;
         while (_upcoming.TryPeek(out var next) && next.SampleTime.TotalSeconds <= displayTime)
         {
             _previous = _upcoming.Dequeue();

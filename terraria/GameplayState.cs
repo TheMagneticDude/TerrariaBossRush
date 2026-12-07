@@ -49,10 +49,8 @@ internal sealed class GameplayState : IDisposable
     private ContentManager _content;
 
     private sealed record CoopWorld(
-        RoomManager Room, BossManager Bosses, Player Host, Player Guest, Vector2 PreviousCameraPosition)
-    {
-        public RemotePlayerInterpolation RemotePlayer { get; } = new();
-    }
+        RoomManager Room, BossManager Bosses, Player Host, Player Guest, Vector2 PreviousCameraPosition,
+        RemotePlayerInterpolation RemotePlayer);
 #if DEBUG
     private PlayerInput _scriptedInput;
     private int _scriptedTick;
@@ -409,7 +407,8 @@ internal sealed class GameplayState : IDisposable
             BossFactory.Instance.Projectiles = _projectileManager;
         }
 
-        _coopWorld = new CoopWorld(room, bosses, host, guest, _worldHandler.CameraPosition);
+        _coopWorld = new CoopWorld(room, bosses, host, guest, _worldHandler.CameraPosition,
+            new RemotePlayerInterpolation(_coopSession.IsOnline));
         _worldHandler.CameraPosition = role == CoopRole.Host ? host.Position : guest.Position;
         _gumUIManager.ChangeScene(UIScene.Playing);
         _gumUIManager.GameStarted = true;

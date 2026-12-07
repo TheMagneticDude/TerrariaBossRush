@@ -29,6 +29,7 @@ internal sealed class CoopSession : IDisposable
     }
 
     public CoopRole? Role { get; private set; }
+    public bool IsOnline => _attempt?.Lobby != null;
     public string StatusText { get; private set; } = string.Empty;
 
     public void Host() => Start(CoopRole.Host, MultiplayerMode.Coop);
