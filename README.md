@@ -37,9 +37,9 @@ As of Sprint 3, this program includes three different boss levels that you can s
 | Swap to Frost Staff | `0`, Numpad `0` |
 | Use Potions | Right Mouse Button |
 | Reset | `R` |
-| Show Hitboxes | `F3` + `G` |
-| Next Level | `F3` + `K` |
-| Previous Level | `F3` + `J` |
+| Toggle Debug Hitboxes | `F3` + `B` |
+| Next Level (Debug build, hitboxes on) | `K` |
+| Previous Level (Debug build, hitboxes on) | `J` |
 
 | Menu | `Esc` |
 - These are the default controls, but Keybinds can be rebound under Menu -> Options

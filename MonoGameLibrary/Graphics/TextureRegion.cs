@@ -12,6 +12,7 @@ public class TextureRegion
     /// Gets or Sets the source texture this texture region is part of.
     /// </summary>
     public Texture2D Texture { get; set; }
+    public string AssetId { get; internal set; }
 
     /// <summary>
     /// Gets or Sets the source rectangle boundary of this texture region within the source texture.

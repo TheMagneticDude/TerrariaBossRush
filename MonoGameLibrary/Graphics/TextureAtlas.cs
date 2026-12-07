@@ -133,6 +133,7 @@ public class TextureAtlas
                         if (!string.IsNullOrEmpty(name))
                         {
                             atlas.AddRegion(name, x, y, width, height);
+                            atlas.GetRegion(name).AssetId = $"{fileName}#{name}";
                         }
                     }
                 }
@@ -173,7 +174,7 @@ public class TextureAtlas
                             }
                         }
 
-                        Animation animation = new Animation(frames, delay);
+                        Animation animation = new Animation(frames, delay) { AssetId = $"{fileName}#{name}" };
                         atlas.AddAnimation(name, animation);
                     }
                 }

@@ -1,3 +1,4 @@
+using terraria.Hitboxes;
 using terraria.Collision;
 using terraria.Combat;
 using terraria.UI;
@@ -13,11 +14,17 @@ using static terraria.Constants;
 
 namespace terraria.Bosses;
 
-public class Slime: IBoss
+public class Slime: IBoss, IAuthoredCombatHitbox
 {
     public HealthComponent Health { get; } = new(TerrariaStats.BlueSlimeHealth, invulnerabilityDuration: 0f);
     public int ContactDamage => TerrariaStats.BlueSlimeContact;
     private readonly RotatedRectangleCollider _hitbox = new(Vector2.Zero, 1f, 1f);
+
+    private readonly RectangleHitbox _profileHitbox = new("Bosses/Slime");
+
+    RectangleHitbox IAuthoredCombatHitbox.CombatHitbox => CombatHitbox;
+
+    private RectangleHitbox CombatHitbox => _profileHitbox.ForSprite(_sprite, Position);
 
     public Vector2 Position { get; set; }
     public Vector2 Velocity { get; set; }
@@ -171,6 +178,12 @@ public class Slime: IBoss
         if (Health.IsDead) return;
         _sprite.CenterOrigin();
         HitFlash.Draw(spriteBatch, _sprite, Position, Health.IsHitFlashing, Health.Effects.Tint(Color));
-        Hitbox.DrawDebug(spriteBatch);
+        if (DEBUG.ShowHitboxes)
+        {
+            if (CombatHitbox is RectangleHitbox authoredHitbox)
+                authoredHitbox.DrawDebug(spriteBatch);
+            else
+                Hitbox.DrawDebug(spriteBatch);
+        }
     }
 }

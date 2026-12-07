@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using terraria.Bosses;
 using terraria.Collision;
+using terraria.Hitboxes;
 using terraria.Players;
 using terraria.Projectiles;
 using terraria.Weapons;
@@ -71,7 +72,7 @@ public sealed class CombatManager
             }
 
             CheckMeleeHit(player.EquippedWeapon, boss);
-            if (!boss.Health.IsDead && !player.IsDead && boss.Hitbox.Intersects(player.Hitbox))
+            if (!boss.Health.IsDead && !player.IsDead && BossTouchesPlayer(boss, player.Hitbox))
             {
                 player.TakeDamage(boss.ContactDamage);
             }
@@ -90,7 +91,7 @@ public sealed class CombatManager
             return;
         }
 
-        if (_swingHits.Contains(boss) || !weapon.Hitbox.Intersects(boss.Hitbox))
+        if (_swingHits.Contains(boss) || !HitsBoss(weapon.Hitbox, boss))
         {
             return;
         }
@@ -155,7 +156,7 @@ public sealed class CombatManager
         foreach (IBoss boss in bosses)
         {
             if (boss.Health.IsDead || !projectile.CanHitEnemy(boss.Health)
-                || !projectile.Hitbox.Intersects(boss.Hitbox))
+                || !HitsBoss(projectile.Hitbox, boss))
             {
                 continue;
             }
@@ -178,6 +179,11 @@ public sealed class CombatManager
 
         
     }
+    private static bool BossTouchesPlayer(IBoss boss, ICollider player) =>
+        (boss as IAuthoredCombatHitbox)?.CombatHitbox?.Intersects(player) ?? boss.Hitbox.Intersects(player);
+
+    private static bool HitsBoss(ICollider attack, IBoss boss) =>
+        (boss as IAuthoredCombatHitbox)?.CombatHitbox?.Intersects(attack) ?? attack.Intersects(boss.Hitbox);
 
     public void Clear()
     {
