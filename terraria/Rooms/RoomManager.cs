@@ -1,8 +1,8 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
+using terraria.World;
 using terraria.Blocks;
 using terraria.Bosses;
 using terraria.Players;
@@ -22,6 +22,7 @@ public class RoomManager
     private readonly List<IBlock> _blocks;
     private List<SpecialBlock> _specialBlocks;
     private readonly BossManager _bossManager;
+    private readonly WorldHandler _worldHandler;
     private readonly IPlayer _player;
 
     public readonly MeshGenerator _meshGenerator;
@@ -36,15 +37,23 @@ public class RoomManager
         "BeeRoom.csv"
     };
 
+    private readonly int[] _roomBackgrounds =
+    {
+        0,
+        1,
+        2
+    };
+
     private int _currRoom;
 
-    public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player)
+    public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, WorldHandler worldHandler)
     {
         _roomFactory = roomFactory;
         _blocks = new List<IBlock>();
         _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
         _bossManager = bossManager;
         _player = player;
+        _worldHandler = worldHandler;
         _currRoom = 0;
         _meshGenerator = new MeshGenerator(player, _specialBlocks);
         _collisionHandler = new WorldCollisionHandler(player, _specialBlocks);
@@ -55,6 +64,7 @@ public class RoomManager
     public void LoadCurrentRoom()
     {
         RoomLoaded?.Invoke();
+        _worldHandler.SetBackground(_roomBackgrounds[_currRoom]);
         _blocks.Clear();
         _specialBlocks.Clear();
         _bossManager.Clear();

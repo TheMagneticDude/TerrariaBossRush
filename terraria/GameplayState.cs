@@ -82,7 +82,11 @@ internal sealed class GameplayState : IDisposable
 
     private void LoadVisuals(ContentManager content, GraphicsDevice graphicsDevice)
     {
-        _backgroundTextures = [content.Load<Texture2D>("Background/Forestbackground")];
+        _backgroundTextures = [
+            content.Load<Texture2D>("Background/Cavern"),
+            content.Load<Texture2D>("Background/Blood_Moon"),
+            content.Load<Texture2D>("Background/Hive")
+        ];
         _worldHandler = new WorldHandler(WindowWidth, WindowHeight, _backgroundTextures);
         _statusEffectPixel = new Texture2D(graphicsDevice, 1, 1);
         _statusEffectPixel.SetData(new[] { Color.White });
@@ -100,7 +104,7 @@ internal sealed class GameplayState : IDisposable
 
     private void InitializeRooms()
     {
-        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1);
+        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1, _worldHandler);
         _combatManager = new CombatManager(_projectileManager);
         _roomManager.RoomLoaded += _combatManager.Clear;
         _roomManager.LoadCurrentRoom();
