@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGameLibrary.Graphics;
 using terraria.Players;
+using terraria.World;
 
 namespace terraria.Items;
 
@@ -13,8 +14,14 @@ public class RecallPotion: IItem
     private const float DisplayDuration = 0.5f;
     private const float CooldownDuration = 10f;
 
-    private readonly Vector2 _recallLocation = new Vector2(200,450);
-
+    private  Vector2 _recallLocation
+    {
+        get
+        {
+            return WorldHandler.PixelToWorldSpace(Utils.MousePos);
+        }
+    }
+ 
     private Vector2 _potPosition;
 
     private readonly Texture2D _texture;
@@ -61,6 +68,7 @@ public class RecallPotion: IItem
     {
         ArgumentNullException.ThrowIfNull(gameTime);
         ArgumentNullException.ThrowIfNull(player);
+
 
         float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
 

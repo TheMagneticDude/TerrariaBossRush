@@ -8,6 +8,13 @@ public class QueenBeeIdleState: IBossState
 {
     private QueenBee _queenBee;
     private float _timer;
+    private float _movementTimer;
+    private int _dashDir;
+    private Vector2 idleTarget;
+
+    private static Random random = new Random();
+
+
 
     public QueenBeeIdleState(QueenBee queenBee)
     {
@@ -17,14 +24,38 @@ public class QueenBeeIdleState: IBossState
     public void Enter()
     {
         _timer = 0;
+        _movementTimer = 0;
+        _dashDir = -1;
+        idleTargeter();        
         _queenBee.SetAnimation("queen-bee-idle");
+    }
+
+    private void idleTargeter()
+    {
+        idleTarget = _queenBee.TargetPos;
+        idleTarget.X += (30 + random.Next(150)) * _dashDir;
+        idleTarget.Y -= 250 - random.Next(80);
+        _movementTimer = 0;
+        _dashDir *= -1;
     }
 
     public void Update(GameTime gameTime)
     {
         ArgumentNullException.ThrowIfNull(gameTime);
         _timer += (float)gameTime.ElapsedGameTime.TotalSeconds;
-        _queenBee.Velocity = Vector2.Zero;
+        _movementTimer += (float) gameTime.ElapsedGameTime.TotalMilliseconds;
+
+            
+
+        //randomly targets a position above the player 
+        _queenBee.RunToPosition(idleTarget);
+            
+
+        if (_movementTimer >= 250)
+        {
+            idleTargeter();
+            // _queenBee.Velocity /= 2;
+        }
 
         //timer to test states
         if (_timer >= 3)
