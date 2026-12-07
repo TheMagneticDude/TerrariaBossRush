@@ -41,6 +41,13 @@ public class PlayerInput
     public Dictionary<KeyAction, MultiBind> KeyBinds { get; private set; }
     InputManager Inputs {get;set;}
 
+    private (bool Left, bool Right, bool Jump)? _movementOverride;
+
+    internal void SetMovement(bool left, bool right, bool jump)
+    {
+        _movementOverride = (left, right, jump);
+    }
+
     public float DAS_delay = 0.3f;
 
     public PlayerInput(InputManager Input)
@@ -79,11 +86,27 @@ public class PlayerInput
 
     public bool IsPressed(KeyAction action)
     {
+        if (_movementOverride is { } movement)
+        {
+            return action switch
+            {
+                KeyAction.MoveLeft => movement.Left,
+                KeyAction.MoveRight => movement.Right,
+                KeyAction.MoveUp => movement.Jump,
+                _ => false
+            };
+        }
+
         return KeyBinds.TryGetValue(action, out var group) && group.IsPressed;
     }
 
+    internal bool IsRankedRace { get; set; }
+
     public bool IsNewPress(KeyAction action)
     {
+        if (IsRankedRace && action is KeyAction.Reset or KeyAction.TakeDamage or KeyAction.NextRoom or KeyAction.PreviousRoom)
+            return false;
+
         return KeyBinds.TryGetValue(action, out var group) && group.IsNewPress;
     }
 

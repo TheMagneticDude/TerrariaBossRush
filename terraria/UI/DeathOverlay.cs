@@ -19,15 +19,32 @@ public static class DeathOverlay
         ['R'] = ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
         ['S'] = ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
         ['T'] = ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-        ['A'] = ["01110", "10001", "10001", "11111", "10001", "10001", "10001"]
+        ['A'] = ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+        ['W'] = ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
+        ['N'] = ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+        ['!'] = ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
+        ['F'] = ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+        ['M'] = ["10001", "11011", "10101", "10101", "10001", "10001", "10001"]
     };
 
-    private const string Title = "YOU DIED";
-    private const string Prompt = "PRESS R TO RESTART";
-    private static readonly Rectangle[] TitleGeometry = BuildTextGeometry(Title);
-    private static readonly Rectangle[] PromptGeometry = BuildTextGeometry(Prompt);
+    private readonly record struct PixelText(Rectangle[] Geometry, int Length)
+    {
+        public PixelText(string text) : this(BuildTextGeometry(text), text.Length) { }
+    }
 
-    public static void Draw(SpriteBatch spriteBatch, Texture2D pixel)
+    private static readonly PixelText Title = new("YOU DIED");
+    private static readonly PixelText Prompt = new("PRESS R TO RESTART");
+    private static readonly PixelText VictoryTitle = new("YOU WIN!");
+    private static readonly PixelText VictoryPrompt = new("PRESS ENTER FOR MENU");
+
+    public static void Draw(SpriteBatch spriteBatch, Texture2D pixel) =>
+        DrawOverlay(spriteBatch, pixel, Title, Prompt, new Color(255, 80, 80));
+
+    internal static void DrawVictory(SpriteBatch spriteBatch, Texture2D pixel) =>
+        DrawOverlay(spriteBatch, pixel, VictoryTitle, VictoryPrompt, Color.Gold);
+
+    private static void DrawOverlay(SpriteBatch spriteBatch, Texture2D pixel,
+        PixelText title, PixelText prompt, Color titleColor)
     {
         System.ArgumentNullException.ThrowIfNull(spriteBatch);
         System.ArgumentNullException.ThrowIfNull(pixel);
@@ -36,9 +53,9 @@ public static class DeathOverlay
 
         int titleScale = System.Math.Max(1, System.Math.Min(8, viewport.Width / 60));
         int promptScale = System.Math.Max(1, System.Math.Min(3, viewport.Width / 165));
-        DrawCenteredText(spriteBatch, pixel, TitleGeometry, Title.Length, viewport.Width,
-            viewport.Height / 2 - 7 * titleScale, titleScale, new Color(255, 80, 80));
-        DrawCenteredText(spriteBatch, pixel, PromptGeometry, Prompt.Length, viewport.Width,
+        DrawCenteredText(spriteBatch, pixel, title, viewport.Width,
+            viewport.Height / 2 - 7 * titleScale, titleScale, titleColor);
+        DrawCenteredText(spriteBatch, pixel, prompt, viewport.Width,
             viewport.Height / 2 + 24, promptScale, Color.White);
     }
 
@@ -79,10 +96,10 @@ public static class DeathOverlay
     }
 
     private static void DrawCenteredText(SpriteBatch spriteBatch, Texture2D pixel,
-        Rectangle[] geometry, int characterCount, int viewportWidth, int y, int scale, Color color)
+        PixelText text, int viewportWidth, int y, int scale, Color color)
     {
-        int x = (viewportWidth - (characterCount * 6 - 1) * scale) / 2;
-        foreach (Rectangle run in geometry)
+        int x = (viewportWidth - (text.Length * 6 - 1) * scale) / 2;
+        foreach (Rectangle run in text.Geometry)
         {
             spriteBatch.Draw(pixel, new Rectangle(x + run.X * scale, y + run.Y * scale,
                 run.Width * scale, scale), color);

@@ -22,10 +22,12 @@ public class RoomManager
     private readonly List<IBlock> _blocks;
     private List<SpecialBlock> _specialBlocks;
     private readonly BossManager _bossManager;
-    private readonly IPlayer _player;
+    private readonly IPlayer[] _players;
 
     public readonly MeshGenerator _meshGenerator;
     private readonly WorldCollisionHandler _collisionHandler;
+
+    public IReadOnlyList<CollisionSurface> WorldMesh => _meshGenerator.WorldMesh;
 
 
  
@@ -38,16 +40,29 @@ public class RoomManager
 
     private int _currRoom;
 
+    internal int CurrentStage => _currRoom + 1;
+    internal int StageCount => _roomFiles.Length;
+
+    internal bool IsRushComplete =>
+        _currRoom == _roomFiles.Length - 1 &&
+        _bossManager.Bosses.Count > 0 &&
+        _bossManager.CurrentHealth == 0;
+
     public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player)
+        : this(roomFactory, bossManager, player, null)
+    {
+    }
+
+    internal RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, IPlayer secondPlayer)
     {
         _roomFactory = roomFactory;
         _blocks = new List<IBlock>();
         _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
         _bossManager = bossManager;
-        _player = player;
+        _players = secondPlayer is null ? [player] : [player, secondPlayer];
         _currRoom = 0;
         _meshGenerator = new MeshGenerator(player, _specialBlocks);
-        _collisionHandler = new WorldCollisionHandler(player, _specialBlocks);
+        _collisionHandler = new WorldCollisionHandler(_specialBlocks);
     }
 
     public event Action RoomLoaded;
@@ -88,8 +103,11 @@ public class RoomManager
         _specialBlocks.Clear();
         _specialBlocks.AddRange(_blocks.OfType<SpecialBlock>());
 
-        _player.Position = new Vector2(200, 450);
-        _player.Velocity = Vector2.Zero;
+        for (int i = 0; i < _players.Length; i++)
+        {
+            _players[i].Position = new Vector2(200 + i * 120, 450);
+            _players[i].Velocity = Vector2.Zero;
+        }
     }
 
     public void ResetRoom()
@@ -115,7 +133,8 @@ public class RoomManager
             LoadCurrentRoom();
         }
     }
-    
+    public void ProcessWorldCollisions(IEntity entity) =>
+        _collisionHandler.ProcessWorldCollisions(entity, WorldMesh);
 
     public void DrawBlocks(SpriteBatch spriteBatch)
     {
@@ -164,7 +183,11 @@ public class RoomManager
         
         UpdateBlocks(gameTime);
 
-        _collisionHandler.ProcessWorldCollisions(_player, _meshGenerator.WorldMesh);
+        foreach (IPlayer player in _players)
+        {
+            ProcessWorldCollisions(player);
+        }
+
         bool bossAlive = false;
         foreach(IBoss b in _bossManager.Bosses)
         {
@@ -172,7 +195,7 @@ public class RoomManager
             {
                 bossAlive = true;
             }
-            _collisionHandler.ProcessWorldCollisions(b, _meshGenerator.WorldMesh);
+            ProcessWorldCollisions(b);
         }
 
         if (!bossAlive)
@@ -181,6 +204,9 @@ public class RoomManager
         }
 
 
-        _collisionHandler.SpecialBlockCollision();
+        foreach (IPlayer player in _players)
+        {
+            _collisionHandler.SpecialBlockCollision(player);
+        }
     }
 }

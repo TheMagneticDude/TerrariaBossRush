@@ -213,8 +213,7 @@ public class Player : IPlayer
         HandleHealthInput();
         if (Input.IsNewPress(KeyAction.Reset))
         {
-            _health.Reset();
-            _mana.Reset();
+            ResetVitals();
         }
 
         if (Input.IsNewPress(KeyAction.TakeDamage))
@@ -244,6 +243,12 @@ public class Player : IPlayer
         UpdateColliders();
 
         UpdateAnimation(gameTime);
+    }
+
+    internal void ResetVitals()
+    {
+        _health.Reset();
+        _mana.Reset();
     }
 
     private void HandleHealthInput()
@@ -350,7 +355,26 @@ public class Player : IPlayer
         _hotbar.Draw(spriteBatch, this);
     }
 
-    internal void SetAnimation(string name) => Sprite = _atlas.CreateAnimatedSprite(name);
+    internal string AnimationName { get; private set; }
+
+    internal void SetAnimation(string name)
+    {
+        AnimationName = name;
+        Sprite = _atlas.CreateAnimatedSprite(name);
+    }
+
+    internal void ApplyRemotePose(Vector2 position, string animationName, bool facingRight)
+    {
+        Position = position;
+        UpdateColliders();
+        _facingRight = facingRight;
+        if (AnimationName != animationName)
+        {
+            SetAnimation(animationName);
+        }
+    }
+
+    internal void AdvanceRemoteAnimation(GameTime gameTime) => Sprite.Update(gameTime);
 
     internal void ChangeState(PlayerState state) => _stateMachine.ChangeState(state);
 }

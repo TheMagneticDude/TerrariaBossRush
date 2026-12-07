@@ -43,31 +43,37 @@ public class BossFactory
         _slimeAtlas = TextureAtlas.FromFile(content, "Bosses/Slime.xml");
     }
 
-    public QueenBee CreateQueenBee()
+    public QueenBee CreateQueenBee() => CreateQueenBee(TargetPlayer, Projectiles);
+
+    internal QueenBee CreateQueenBee(IEntity target, ProjectileManager projectiles)
     {
             AnimatedSprite sprite = _queenBeeAtlas.CreateAnimatedSprite("queen-bee-idle");
 
             sprite.CenterOrigin();
 
-            return new QueenBee(sprite, _queenBeeAtlas, Projectiles, TargetPlayer);
+            return new QueenBee(sprite, _queenBeeAtlas, projectiles, target);
     }
 
-    public EyeOfCthulhu CreateCthulhu()
+    public EyeOfCthulhu CreateCthulhu() => CreateCthulhu(TargetPlayer);
+
+    internal EyeOfCthulhu CreateCthulhu(IEntity target)
     {
         AnimatedSprite sprite = _cthulhuAtlas.CreateAnimatedSprite("cthulhu-phase-1");
 
         sprite.CenterOrigin();
 
-        return new EyeOfCthulhu(sprite, _cthulhuAtlas, TargetPlayer);
+        return new EyeOfCthulhu(sprite, _cthulhuAtlas, target);
     }
 
-    public Slime CreateSlime()
+    public Slime CreateSlime() => CreateSlime(TargetPlayer);
+
+    internal Slime CreateSlime(IEntity target)
     {
             AnimatedSprite sprite = _slimeAtlas.CreateAnimatedSprite("slime");
 
             sprite.CenterOrigin();
 
-            return new Slime(sprite, _slimeAtlas, TargetPlayer);
+            return new Slime(sprite, _slimeAtlas, target);
     }
 
     public Slime CreateColoredSlime(Color c)
