@@ -1,8 +1,10 @@
 using System;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using MonoGameLibrary.Graphics;
-using MonoGameLibrary.Input;
+
 using terraria.Hotbar;
 using terraria.Combat;
 using terraria.StateMachines;
@@ -10,6 +12,7 @@ using terraria.Weapons;
 using terraria.Collision;
 using terraria.UI;
 using terraria.Players.States;
+
 using static terraria.Constants;
 
 namespace terraria.Players;
@@ -25,7 +28,7 @@ public class Player : IPlayer
         UseItem
     }
 
-    private readonly PlayerHotbar _hotbar;
+    private PlayerHotbar _hotbar;
     public PlayerHotbar Hotbar
     {
         get { return _hotbar; }
@@ -109,6 +112,11 @@ public class Player : IPlayer
         Hitbox.BoundingBox.Width,
         Hitbox.BoundingBox.Height + 1f
         );
+    }
+    
+    public void ChangePlayerHotbar(PlayerHotbar hb)
+    {
+        _hotbar = hb;
     }
 
     private void HandleToggleDebugInput()
@@ -207,6 +215,7 @@ public class Player : IPlayer
     {
         ArgumentNullException.ThrowIfNull(gameTime);
 
+        Utils.MousePos = Input.GetCursorPos().ToVector2();
         _health.Update(gameTime);
         _buffs.Update(gameTime);
 
