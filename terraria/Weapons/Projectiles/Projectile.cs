@@ -13,9 +13,10 @@ public abstract class Projectile : IProjectile
     public AttackDefinition AttackData { get; }
     public int Damage => AttackData.Damage;
     public Texture2D Texture { get; }
-    public Vector2 Position { get; protected set; }
-    public Vector2 Velocity { get; protected set; }
+    public Vector2 Position { get; set; }
+    public Vector2 Velocity { get; set; }
     public bool IsActive { get; protected set; } = true;
+    public bool CanDealDamage { get; set; } = true;
     protected float Age { get; private set; }
     protected virtual float SpriteRotation => MathF.Atan2(Velocity.Y, Velocity.X) + MathHelper.PiOver2;
     protected virtual float ColliderRotation => MathF.Atan2(Velocity.Y, Velocity.X);
@@ -61,7 +62,7 @@ public abstract class Projectile : IProjectile
         Position += Velocity * seconds;
     }
 
-    public virtual bool CanHitEnemy(HealthComponent target) => IsActive;
+    public virtual bool CanHitEnemy(HealthComponent target) => IsActive && CanDealDamage;
     public virtual void OnEnemyHit(HealthComponent target, bool damageApplied) => Destroy();
 
     protected void DrawSprite(SpriteBatch batch, float scale)
@@ -79,4 +80,6 @@ public abstract class Projectile : IProjectile
 
     public abstract void Draw(SpriteBatch spriteBatch);
     public virtual void Destroy() => IsActive = false;
+    public virtual void Deactivate() => CanDealDamage = false;
+    public virtual void Reactivate() => CanDealDamage = true;
 }

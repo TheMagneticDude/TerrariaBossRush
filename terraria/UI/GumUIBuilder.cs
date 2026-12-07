@@ -113,7 +113,7 @@ internal static class GumUIBuilder
         quitBtn.Click += (_, _) => onQuit();
         panel.AddChild(quitBtn);
 
-        SetButtonColors(panel, Color.DimGray);
+        SetButtonColors(panel, Color.Transparent);
 
         return panel;
     }

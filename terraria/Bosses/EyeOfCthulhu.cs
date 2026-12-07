@@ -9,6 +9,7 @@ using terraria.Hitboxes;
 using System;
 
 using terraria.Bosses.States;
+using MonoGameLibrary;
 
 namespace terraria.Bosses;
 
@@ -39,8 +40,8 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
         get
         {
             // Position is the shared center for rendering and collision resolution.
-            _hitbox.Width = _sprite.Width;
-            _hitbox.Height = _sprite.Height;
+            _hitbox.Width = _sprite.Width;//make eye hitbox square
+            _hitbox.Height = _sprite.Width;
             _hitbox.Rotation = Rotation;
             _hitbox.Update(Position);
             return _hitbox;
@@ -55,9 +56,10 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
 
     private IBossState _state;
 
-    private uint _movementSpeed = 12;
+    private uint _movementSpeed = 20;
 
     private bool _facingRight = true;
+
 
     public void ChangeState(IBossState newState)
     {
@@ -169,19 +171,21 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
     public void RunToPosition(Vector2 TargetPosition)
     {
         Vector2 direction = TargetPosition - Position;
-        float epsilon = 0.03f;
+        float epsilon = 10f;
         if (direction.Length() > epsilon)
         {
             direction.Normalize();
 
-            float accelerationForce = 0.1f; 
-            Acceleration = direction * accelerationForce;
+            float accelerationForce = 5f; 
+            Velocity = direction * accelerationForce;
         }
         else
         {
             Acceleration = Vector2.Zero;
         }
     }
+
+
 
     public void DashToPosition(Vector2 TargetPosition)
     {

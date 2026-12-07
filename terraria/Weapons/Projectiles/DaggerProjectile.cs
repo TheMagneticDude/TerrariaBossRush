@@ -80,7 +80,7 @@ public sealed class DaggerProjectile : Projectile
     public override bool CanHitEnemy(HealthComponent target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return IsActive && (!_nextEnemyHit.TryGetValue(target, out float nextHitTime) || Age >= nextHitTime);
+        return CanDealDamage && IsActive && (!_nextEnemyHit.TryGetValue(target, out float nextHitTime) || Age >= nextHitTime);
     }
 
     public override void OnEnemyHit(HealthComponent target, bool damageApplied)
