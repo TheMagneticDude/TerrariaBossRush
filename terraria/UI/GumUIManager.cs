@@ -83,15 +83,12 @@ public class GumUIManager
             onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
 #endif
             onQuit: () => _onExitGame?.Invoke());
-        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(
+        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(_coopSession,
             onBack: () =>
             {
                 _coopSession.Stop();
                 ChangeScene(UIScene.StartMenu);
             },
-            onHost: _coopSession.Host,
-            onJoin: _coopSession.Join,
-            onJoinLan: _coopSession.JoinLan,
             status: out _coopStatus);
         _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
             onResume: () => ChangeScene(UIScene.Playing),

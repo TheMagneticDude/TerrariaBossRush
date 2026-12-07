@@ -1,3 +1,4 @@
+using terraria.Networking;
 using System;
 using Microsoft.Xna.Framework;
 using Gum.Wireframe;
@@ -37,32 +38,24 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost, Action<string> onJoin, Action<string> onJoinLan, out Label status)
+    internal static FrameworkElement BuildCoopMenu(CoopSession session, Action onBack, out Label status)
     {
         var panel = CreateCenteredColumnPanel();
 
         var title = new Label { Text =  AppName};
         panel.AddChild(title);
 
-        var hostBtn = new Button { Text = "Host", Width = 220, Height = 40};
-        hostBtn.Click += (_, _) => onHost();
-        panel.AddChild(hostBtn);
+        AddButton("Host Online", session.HostOnline);
+        AddButton("Host LAN", session.Host);
 
         panel.AddChild(new Label { Text = "Lobby code or host address" });
         var destination = new TextBox { Width = 220, Height = 34 };
         panel.AddChild(destination);
 
-        var joinCodeBtn = new Button { Text = "Join by Code", Width = 220, Height = 40 };
-        joinCodeBtn.Click += (_, _) => onJoinLan(destination.Text);
-        panel.AddChild(joinCodeBtn);
-
-        var joinBtn = new Button { Text = "Join by Address", Width = 220, Height = 40 };
-        joinBtn.Click += (_, _) => onJoin(destination.Text);
-        panel.AddChild(joinBtn);
-
-        var backBtn = new Button { Text = "Back", Width = 220, Height = 40};
-        backBtn.Click += (_, _) => onBack();
-        panel.AddChild(backBtn);
+        AddButton("Join Online", () => session.JoinOnline(destination.Text));
+        AddButton("Join LAN", () => session.JoinLan(destination.Text));
+        AddButton("Join by Address", () => session.Join(destination.Text));
+        AddButton("Back", onBack);
 
         status = new Label { Text = string.Empty };
         panel.AddChild(status);
@@ -70,6 +63,13 @@ internal static class GumUIBuilder
         SetButtonColors(panel, Color.DimGray);
 
         return panel;
+
+        void AddButton(string text, Action onClick)
+        {
+            var button = new Button { Text = text, Width = 220, Height = 40 };
+            button.Click += (_, _) => onClick();
+            panel.AddChild(button);
+        }
     }
 
     internal static FrameworkElement BuildStartMenu(
