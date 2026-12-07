@@ -25,6 +25,7 @@ public class RoomManager
     private readonly IPlayer _player;
 
     public readonly MeshGenerator _meshGenerator;
+    private readonly WorldCollisionHandler _collisionHandler;
 
 
  
@@ -46,6 +47,7 @@ public class RoomManager
         _player = player;
         _currRoom = 0;
         _meshGenerator = new MeshGenerator(player, _specialBlocks);
+        _collisionHandler = new WorldCollisionHandler(player, _specialBlocks);
     }
 
     public event Action RoomLoaded;
@@ -82,7 +84,9 @@ public class RoomManager
 
         _meshGenerator.LoadMesh(_blocks);//load collision mesh
 
-        _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
+
+        _specialBlocks.Clear();
+        _specialBlocks.AddRange(_blocks.OfType<SpecialBlock>());
 
         _player.Position = new Vector2(200, 450);
         _player.Velocity = Vector2.Zero;
@@ -111,55 +115,7 @@ public class RoomManager
             LoadCurrentRoom();
         }
     }
-    public void ProcessWorldCollisions(IEntity e)
-    {
-        ArgumentNullException.ThrowIfNull(e);
-        float movementMultiplier = e is IBoss boss ? boss.Health.Effects.MovementMultiplier : 1f;
-        //process x collision first
-        Vector2 loc = new Vector2(e.Position.X, e.Position.Y);
-        loc.X += e.Velocity.X * movementMultiplier; // project one tick into the future
-        e.Position = loc;
-        e.Hitbox.Update(e.Position);
-
-        for (int i = 0; i < _meshGenerator.WorldMesh.Count; i++)
-        {
-            CollisionSurface surface = _meshGenerator.WorldMesh[i];
-            if (!surface.VerticalOrientation) continue;
-
-            Rectangle surfaceRect = surface.BoundingBox;
-            if (e.Hitbox.BoundingBox.Intersects(surfaceRect))
-            {
-                _meshGenerator.ResolveXAxisCollision(e,surface, surfaceRect);
-                e.Hitbox.Update(e.Position);
-            }
-        }
-
-        
-
-        e.IsGrounded = false;
-
-        // process y collision second
-        loc = new Vector2(e.Position.X, e.Position.Y);
-        loc.Y += e.Velocity.Y * movementMultiplier; // project one tick into the future
-        e.Position = loc;
-        e.Hitbox.Update(e.Position);
-
-        for (int i = 0; i < _meshGenerator.WorldMesh.Count; i++)
-        {
-            CollisionSurface surface = _meshGenerator.WorldMesh[i];
-            if (surface.VerticalOrientation) continue;
-
-            Rectangle surfaceRect = surface.BoundingBox;
-            if (e.Hitbox.BoundingBox.Intersects(surfaceRect))
-            {
-                _meshGenerator.ResolveYAxisCollision(e,surface, surfaceRect);
-                e.Hitbox.Update(e.Position);
-            }
-        }
-        _meshGenerator.UpdatePlayerGroundContact();
-    }
-
-
+    
 
     public void DrawBlocks(SpriteBatch spriteBatch)
     {
@@ -175,7 +131,7 @@ public class RoomManager
 
         if (DEBUG.ShowHitboxes)
         {
-            _meshGenerator.DEBUGHitbox(spriteBatch);
+            _collisionHandler.DEBUGHitbox(spriteBatch, _meshGenerator.WorldMesh);
         }
     }
 
@@ -206,7 +162,7 @@ public class RoomManager
         
         UpdateBlocks(gameTime);
 
-        ProcessWorldCollisions(_player);
+        _collisionHandler.ProcessWorldCollisions(_player, _meshGenerator.WorldMesh);
         bool bossAlive = false;
         foreach(IBoss b in _bossManager.Bosses)
         {
@@ -214,7 +170,7 @@ public class RoomManager
             {
                 bossAlive = true;
             }
-            ProcessWorldCollisions(b);
+            _collisionHandler.ProcessWorldCollisions(b, _meshGenerator.WorldMesh);
         }
 
         if (!bossAlive)
@@ -223,6 +179,6 @@ public class RoomManager
         }
 
 
-        _meshGenerator.SpecialBlockCollision();
+        _collisionHandler.SpecialBlockCollision();
     }
 }

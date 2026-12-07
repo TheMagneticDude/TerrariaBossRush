@@ -138,18 +138,6 @@ public class Slime: IBoss
     {
         Hitbox.Update(Position);
         Velocity = new Vector2(Velocity.X, Velocity.Y + Gravity);
-        //void floor
-        // if (Position.Y >= GroundLevel)
-        // {
-        //     Position = new Vector2(Position.X, GroundLevel);
-        //     Velocity = new Vector2(Velocity.X, 0f);
-        //     IsGrounded = true;
-        // }
-        // else
-        // {
-        //     IsGrounded = false;
-        // }
-
         if (IsGrounded)
         {
             Velocity = new Vector2(Velocity.X, 0f);

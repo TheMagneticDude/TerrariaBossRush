@@ -25,11 +25,18 @@ public class QueenBeeIdleState: IBossState
     {
         _timer = 0;
         _movementTimer = 0;
-        _dashDir = 1;
-        idleTarget = _queenBee.TargetPos;
-        idleTarget.X += 30 + random.Next(150) * _dashDir;
-        idleTarget.Y -= 250 - random.Next(80);
+        _dashDir = -1;
+        idleTargeter();        
         _queenBee.SetAnimation("queen-bee-idle");
+    }
+
+    private void idleTargeter()
+    {
+        idleTarget = _queenBee.TargetPos;
+        idleTarget.X += (30 + random.Next(150)) * _dashDir;
+        idleTarget.Y -= 250 - random.Next(80);
+        _movementTimer = 0;
+        _dashDir *= -1;
     }
 
     public void Update(GameTime gameTime)
@@ -46,11 +53,7 @@ public class QueenBeeIdleState: IBossState
 
         if (_movementTimer >= 250)
         {
-            idleTarget = _queenBee.TargetPos;
-            idleTarget.X += 30 + random.Next(150) * _dashDir;
-            idleTarget.Y -= 250 - random.Next(80);
-            _movementTimer = 0;
-            _dashDir *= -1;
+            idleTargeter();
             // _queenBee.Velocity /= 2;
         }
 

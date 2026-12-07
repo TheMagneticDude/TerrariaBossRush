@@ -16,9 +16,13 @@ public sealed class CombatManager
     private IWeapon _currentWeapon;
     private int _currentAttackId;
 
+    private readonly PassiveAbilities _passiveAbilities = new();
+    private readonly ActiveAbilities _activeAbilities;
+
     public CombatManager(ProjectileManager projectiles)
     {
         _projectiles = projectiles ?? throw new ArgumentNullException(nameof(projectiles));
+        _activeAbilities = new ActiveAbilities(projectiles);
     }
 
     public void Update(GameTime gameTime, IPlayer player, IReadOnlyList<IBoss> bosses,
@@ -28,6 +32,9 @@ public sealed class CombatManager
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(bosses);
         ArgumentNullException.ThrowIfNull(worldMesh);
+
+        _activeAbilities.Update(gameTime, player, bosses);
+        _passiveAbilities.Update(gameTime, player, bosses, _projectiles.Projectiles);
 
         _projectiles.Update(gameTime);
         TrackAttack(player.EquippedWeapon);
@@ -162,8 +169,20 @@ public sealed class CombatManager
         }
     }
 
+    private void LimitlessBarrier(IProjectile projectile, IBoss b)
+    {
+        if (!(b is EyeOfCthulhu))
+        {
+            return;
+        }
+
+        
+    }
+
     public void Clear()
     {
+        _passiveAbilities.Clear();
+        _activeAbilities.Clear();
         _projectiles.Clear();
         _swingHits.Clear();
         _currentWeapon = null;
