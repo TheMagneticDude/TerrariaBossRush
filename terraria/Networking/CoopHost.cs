@@ -10,7 +10,7 @@ namespace terraria.Networking;
 internal sealed class CoopHost
 {
     public async Task RunAsync(Action onConnected, IPAddress bindAddress, int port,
-        ISnapshotExchange exchange, CancellationToken cancellationToken)
+        ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var listener = new TcpListener(bindAddress, port);
@@ -19,7 +19,7 @@ internal sealed class CoopHost
         {
             listener.Start();
 
-            using TcpClient guest = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            using TcpClient guest = await AcceptGuestAsync(listener, lobbyCode, cancellationToken).ConfigureAwait(false);
             guest.NoDelay = true;
             using NetworkStream stream = guest.GetStream();
             using var reader = new StreamReader(stream, leaveOpen: true);
@@ -58,4 +58,34 @@ internal sealed class CoopHost
             listener.Stop();
         }
     }
+    private static async Task<TcpClient> AcceptGuestAsync(
+        TcpListener listener, string lobbyCode, CancellationToken cancellationToken)
+    {
+        if (lobbyCode == null)
+            return await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+
+        using var discovery = new UdpClient(LanLobby.DiscoveryPort);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task advertise = LanLobby.AdvertiseAsync(discovery, lobbyCode, waiting.Token);
+        try
+        {
+            return await listener.AcceptTcpClientAsync(waiting.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            waiting.Cancel();
+            try
+            {
+                await advertise.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (waiting.IsCancellationRequested)
+            {
+            }
+            catch (SocketException exception)
+            {
+                Console.WriteLine($"LAN discovery: {exception.Message}");
+            }
+        }
+    }
+
 }

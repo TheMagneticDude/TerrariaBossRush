@@ -37,7 +37,7 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost, Action<string> onJoin, out Label status)
+    internal static FrameworkElement BuildCoopMenu(Action onBack, Action onHost, Action<string> onJoin, Action<string> onJoinLan, out Label status)
     {
         var panel = CreateCenteredColumnPanel();
 
@@ -48,12 +48,16 @@ internal static class GumUIBuilder
         hostBtn.Click += (_, _) => onHost();
         panel.AddChild(hostBtn);
 
-        panel.AddChild(new Label { Text = "Host IP address or name" });
-        var hostAddress = new TextBox { Text = "127.0.0.1", Width = 220, Height = 34 };
-        panel.AddChild(hostAddress);
+        panel.AddChild(new Label { Text = "Lobby code or host address" });
+        var destination = new TextBox { Width = 220, Height = 34 };
+        panel.AddChild(destination);
 
-        var joinBtn = new Button { Text = "Join", Width = 220, Height = 40 };
-        joinBtn.Click += (_, _) => onJoin(hostAddress.Text);
+        var joinCodeBtn = new Button { Text = "Join by Code", Width = 220, Height = 40 };
+        joinCodeBtn.Click += (_, _) => onJoinLan(destination.Text);
+        panel.AddChild(joinCodeBtn);
+
+        var joinBtn = new Button { Text = "Join by Address", Width = 220, Height = 40 };
+        joinBtn.Click += (_, _) => onJoin(destination.Text);
         panel.AddChild(joinBtn);
 
         var backBtn = new Button { Text = "Back", Width = 220, Height = 40};

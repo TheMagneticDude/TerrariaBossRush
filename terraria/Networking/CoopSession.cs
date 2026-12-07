@@ -30,11 +30,26 @@ internal sealed class CoopSession : IDisposable
     {
         Start(CoopRole.Guest, MultiplayerMode.Coop, hostAddress: hostAddress?.Trim());
     }
+    public void JoinLan(string input)
+    {
+        if (_attempt != null)
+            return;
+
+        string code = input?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (!LanLobby.IsCode(code))
+        {
+            StatusText = "Enter the six-character lobby code.";
+            return;
+        }
+
+        Start(CoopRole.Guest, MultiplayerMode.Coop, lobbyCode: code);
+    }
+
     public void HostRace(string username) => Start(CoopRole.Host, MultiplayerMode.Versus, username);
     public void JoinRace(string username) => Start(CoopRole.Guest, MultiplayerMode.Versus, username);
 
     private void Start(CoopRole role, MultiplayerMode mode,
-        string username = null, string hostAddress = null)
+        string username = null, string hostAddress = null, string lobbyCode = null)
     {
         if (_attempt != null)
         {
@@ -46,8 +61,12 @@ internal sealed class CoopSession : IDisposable
         if (string.IsNullOrWhiteSpace(hostAddress))
             hostAddress = IPAddress.Loopback.ToString();
 
-        StatusText = role == CoopRole.Host ? $"Waiting for a guest on port {port}..." :
-            $"Connecting to {hostAddress}:{port}...";
+        if (role == CoopRole.Host && !isVersus)
+            lobbyCode = LanLobby.CreateCode();
+
+        StatusText = role == CoopRole.Host
+            ? lobbyCode == null ? $"Waiting for a guest on port {port}..." : $"LAN code: {lobbyCode}  |  Waiting for a guest..."
+            : lobbyCode == null ? $"Connecting to {hostAddress}:{port}..." : $"Looking for lobby {lobbyCode}...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource();
         ISnapshotExchange exchange = isVersus
@@ -55,13 +74,22 @@ internal sealed class CoopSession : IDisposable
             : new CoopPositions();
         void OnConnected() => handshake.TrySetResult();
         Task connection = role == CoopRole.Host
-            ? _host.RunAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token)
-            : _client.RunAsync(OnConnected, hostAddress, port, exchange, cancellation.Token);
+            ? _host.RunAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token, lobbyCode)
+            : ConnectGuestAsync(OnConnected, hostAddress, port, exchange, lobbyCode, cancellation.Token);
         _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange);
         if (!connection.IsCompleted)
         {
             Console.WriteLine(StatusText);
         }
+    }
+
+    private async Task ConnectGuestAsync(Action onConnected, string hostAddress, int port,
+        ISnapshotExchange exchange, string lobbyCode, CancellationToken cancellationToken)
+    {
+        if (lobbyCode != null)
+            hostAddress = await LanLobby.FindHostAsync(lobbyCode, cancellationToken).ConfigureAwait(false);
+
+        await _client.RunAsync(onConnected, hostAddress, port, exchange, cancellationToken).ConfigureAwait(false);
     }
 
     public void Update()
@@ -81,6 +109,7 @@ internal sealed class CoopSession : IDisposable
             if (!attempt.Cancellation.IsCancellationRequested)
             {
                 StatusText = Role.HasValue ? "Peer disconnected." :
+                    attempt.Connection.Exception?.GetBaseException() is TimeoutException timeout ? timeout.Message :
                     attempt.Role == CoopRole.Host ? "Could not host. Try again." : "Could not connect. Try again.";
             }
 

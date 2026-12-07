@@ -91,6 +91,7 @@ public class GumUIManager
             },
             onHost: _coopSession.Host,
             onJoin: _coopSession.Join,
+            onJoinLan: _coopSession.JoinLan,
             status: out _coopStatus);
         _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
             onResume: () => ChangeScene(UIScene.Playing),
