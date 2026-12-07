@@ -9,10 +9,11 @@ namespace terraria.Networking;
 
 internal sealed class CoopHost
 {
-    public async Task RunAsync(Action onConnected, int port, ISnapshotExchange exchange, CancellationToken cancellationToken)
+    public async Task RunAsync(Action onConnected, IPAddress bindAddress, int port,
+        ISnapshotExchange exchange, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var listener = new TcpListener(IPAddress.Loopback, port);
+        var listener = new TcpListener(bindAddress, port);
 
         try
         {

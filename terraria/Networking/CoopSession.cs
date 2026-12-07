@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -25,28 +26,37 @@ internal sealed class CoopSession : IDisposable
     public string StatusText { get; private set; } = string.Empty;
 
     public void Host() => Start(CoopRole.Host, MultiplayerMode.Coop);
-    public void Join() => Start(CoopRole.Guest, MultiplayerMode.Coop);
+    public void Join(string hostAddress = null)
+    {
+        Start(CoopRole.Guest, MultiplayerMode.Coop, hostAddress: hostAddress?.Trim());
+    }
     public void HostRace(string username) => Start(CoopRole.Host, MultiplayerMode.Versus, username);
     public void JoinRace(string username) => Start(CoopRole.Guest, MultiplayerMode.Versus, username);
 
-    private void Start(CoopRole role, MultiplayerMode mode, string username = null)
+    private void Start(CoopRole role, MultiplayerMode mode,
+        string username = null, string hostAddress = null)
     {
         if (_attempt != null)
         {
             return;
         }
 
-        StatusText = role == CoopRole.Host ? "Waiting for a guest..." : "Connecting to host...";
+        bool isVersus = mode == MultiplayerMode.Versus;
+        int port = isVersus ? 5051 : 5050;
+        if (string.IsNullOrWhiteSpace(hostAddress))
+            hostAddress = IPAddress.Loopback.ToString();
+
+        StatusText = role == CoopRole.Host ? $"Waiting for a guest on port {port}..." :
+            $"Connecting to {hostAddress}:{port}...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource();
-        int port = mode == MultiplayerMode.Versus ? 5051 : 5050;
-        ISnapshotExchange exchange = mode == MultiplayerMode.Versus
+        ISnapshotExchange exchange = isVersus
             ? new RaceSnapshotExchange(username)
             : new CoopPositions();
         void OnConnected() => handshake.TrySetResult();
         Task connection = role == CoopRole.Host
-            ? _host.RunAsync(OnConnected, port, exchange, cancellation.Token)
-            : _client.RunAsync(OnConnected, port, exchange, cancellation.Token);
+            ? _host.RunAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token)
+            : _client.RunAsync(OnConnected, hostAddress, port, exchange, cancellation.Token);
         _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange);
         if (!connection.IsCompleted)
         {

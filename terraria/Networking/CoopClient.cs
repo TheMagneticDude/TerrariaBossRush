@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,10 +8,11 @@ namespace terraria.Networking;
 
 internal sealed class CoopClient
 {
-    public async Task RunAsync(Action onConnected, int port, ISnapshotExchange exchange, CancellationToken cancellationToken)
+    public async Task RunAsync(Action onConnected, string hostAddress, int port,
+        ISnapshotExchange exchange, CancellationToken cancellationToken)
     {
         using var client = new TcpClient { NoDelay = true };
-        await client.ConnectAsync(IPAddress.Loopback, port, cancellationToken).ConfigureAwait(false);
+        await client.ConnectAsync(hostAddress, port, cancellationToken).ConfigureAwait(false);
 
         using NetworkStream stream = client.GetStream();
         using var reader = new StreamReader(stream, leaveOpen: true);
