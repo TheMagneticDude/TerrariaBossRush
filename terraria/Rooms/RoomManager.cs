@@ -132,6 +132,7 @@ public class RoomManager
         if (DEBUG.ShowHitboxes)
         {
             _collisionHandler.DEBUGHitbox(spriteBatch, _meshGenerator.WorldMesh);
+            _collisionHandler.DEBUGVoid(spriteBatch);
         }
     }
 
@@ -152,11 +153,11 @@ public class RoomManager
             ResetRoom();
         }
 #if DEBUG
-        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.NextRoom))
+        else if (input.IsNewPress(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.NextRoom))
         {
             NextRoom();
         }
-        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.PreviousRoom))
+        else if (input.IsNewPress(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.PreviousRoom))
         {
             PreviosRoom();
         }
