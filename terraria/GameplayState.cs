@@ -83,9 +83,9 @@ internal sealed class GameplayState : IDisposable
     private void LoadVisuals(ContentManager content, GraphicsDevice graphicsDevice)
     {
         _backgroundTextures = [
-            content.Load<Texture2D>("Background/Cavern"),
-            content.Load<Texture2D>("Background/Blood_Moon"),
-            content.Load<Texture2D>("Background/Hive")
+            content.Load<Texture2D>("Background/Forestbackground"),
+            content.Load<Texture2D>("Background/crimson"),
+            content.Load<Texture2D>("Background/Forestbackground")
         ];
         _worldHandler = new WorldHandler(WindowWidth, WindowHeight, _backgroundTextures);
         _statusEffectPixel = new Texture2D(graphicsDevice, 1, 1);

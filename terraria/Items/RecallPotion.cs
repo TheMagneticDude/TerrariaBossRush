@@ -1,6 +1,5 @@
 using System;
 using System.Timers;
-
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGameLibrary.Graphics;
@@ -13,7 +12,13 @@ public class RecallPotion: Potion
 {
     private const float CooldownDuration = 10f;
 
-    private readonly Vector2 _recallLocation = new Vector2(200, 450);
+    private  Vector2 _recallLocation
+    {
+        get
+        {
+            return WorldHandler.PixelToWorldSpace(Utils.MousePos);
+        }
+    }
 
     public override string Name => "Recall Potion";
 

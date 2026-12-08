@@ -33,8 +33,8 @@ public class RoomManager
     private readonly string[] _roomFiles =
     {
         "SlimeRoom.csv",
-        "CthulhuRoom.csv",
-        "BeeRoom.csv"
+        "cthulhu_room.csv",
+        "bee_room.csv"
     };
 
     private readonly int[] _roomBackgrounds =

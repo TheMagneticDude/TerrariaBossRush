@@ -13,7 +13,7 @@
 
 #---------------------------------- Content ---------------------------------#
 
-#begin Background/Blood_Moon.png
+#begin Background/crimson.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -23,31 +23,7 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Background/Blood_Moon.png
-
-#begin Background/Cavern.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Background/Cavern.png
-
-#begin Background/Cavern.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Background/Cavern.png
+/build:Background/crimson.png
 
 #begin Background/Forestbackground.png
 /importer:TextureImporter
@@ -60,18 +36,6 @@
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
 /build:Background/Forestbackground.png
-
-#begin Background/Hive.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Background/Hive.png
 
 #begin Blocks/blocks.png
 /importer:TextureImporter
@@ -229,8 +193,14 @@
 #begin Player/Player.xml
 /copy:Player/Player.xml
 
+#begin Rooms/bee_room.csv
+/copy:Rooms/bee_room.csv
+
 #begin Rooms/BeeRoom.csv
 /copy:Rooms/BeeRoom.csv
+
+#begin Rooms/cthulhu_room.csv
+/copy:Rooms/cthulhu_room.csv
 
 #begin Rooms/CthulhuRoom.csv
 /copy:Rooms/CthulhuRoom.csv
