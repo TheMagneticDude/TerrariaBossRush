@@ -41,6 +41,13 @@ public class RoomManager
     private int _currRoom;
 
     internal int CurrentStage => _currRoom + 1;
+    internal int Revision { get; private set; }
+    internal void LoadStage(int stage)
+    {
+        _currRoom = stage - 1;
+        LoadCurrentRoom();
+    }
+
     internal int StageCount => _roomFiles.Length;
 
     internal bool IsRushComplete =>
@@ -69,6 +76,7 @@ public class RoomManager
 
     public void LoadCurrentRoom()
     {
+        Revision++;
         RoomLoaded?.Invoke();
         _blocks.Clear();
         _specialBlocks.Clear();
@@ -104,10 +112,13 @@ public class RoomManager
         _specialBlocks.AddRange(_blocks.OfType<SpecialBlock>());
 
         for (int i = 0; i < _players.Length; i++)
-        {
-            _players[i].Position = new Vector2(200 + i * 120, 450);
-            _players[i].Velocity = Vector2.Zero;
-        }
+            RespawnPlayer(i);
+    }
+
+    internal void RespawnPlayer(int index)
+    {
+        _players[index].Position = new Vector2(200 + index * 120, 450);
+        _players[index].Velocity = Vector2.Zero;
     }
 
     public void ResetRoom()

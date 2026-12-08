@@ -12,5 +12,5 @@ public sealed class ArrowProjectile : Projectile
     {
     }
 
-    public override void Draw(SpriteBatch batch) => DrawSprite(batch, 0.75f);
+    protected override float SpriteScale => 0.75f;
 }

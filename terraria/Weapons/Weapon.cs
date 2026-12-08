@@ -66,6 +66,15 @@ public abstract class Weapon : IWeapon
         }
     }
 
+    internal virtual Vector2 AimDirection => Vector2.Zero;
+
+    internal virtual void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim)
+    {
+        IsAttacking = attacking;
+        AttackTimer = MathHelper.Clamp(timer, 0f, AttackDuration);
+        Rotation = rotation;
+    }
+
     protected virtual void FinishAttack()
     {
         IsAttacking = false;

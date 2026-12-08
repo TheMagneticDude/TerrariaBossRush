@@ -1,3 +1,5 @@
+using terraria.Networking;
+using terraria.World;
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -48,6 +50,16 @@ public class PlayerInput
         _movementOverride = (left, right, jump);
     }
 
+    private CoopInput _networkInput;
+    private uint _networkEdges;
+    internal bool GameplayMuted { get; set; }
+
+    internal void SetNetworkInput(CoopInput input, uint edges)
+    {
+        _networkInput = input;
+        _networkEdges = edges;
+    }
+
     public float DAS_delay = 0.3f;
 
     public PlayerInput(InputManager Input)
@@ -86,6 +98,20 @@ public class PlayerInput
 
     public bool IsPressed(KeyAction action)
     {
+        if (GameplayMuted)
+            return false;
+
+        if (_networkInput is { } input)
+        {
+            return action switch
+            {
+                KeyAction.MoveLeft => input.Left,
+                KeyAction.MoveRight => input.Right,
+                KeyAction.MoveUp => input.Jump || IsNewPress(action),
+                _ => false
+            };
+        }
+
         if (_movementOverride is { } movement)
         {
             return action switch
@@ -104,6 +130,15 @@ public class PlayerInput
 
     public bool IsNewPress(KeyAction action)
     {
+        if (GameplayMuted)
+            return false;
+
+        if (_networkInput != null)
+        {
+            int index = Array.IndexOf(CoopInput.Actions, action);
+            return index >= 0 && (_networkEdges & (1u << index)) != 0;
+        }
+
         if (IsRankedRace && action is KeyAction.Reset or KeyAction.TakeDamage or KeyAction.NextRoom or KeyAction.PreviousRoom)
             return false;
 
@@ -124,7 +159,9 @@ public class PlayerInput
 
     public Point GetCursorPos()
     {
-        return Inputs.Mouse.Position;
+        return _networkInput is { } input
+            ? WorldHandler.WorldToPixelSpace(new Vector2(input.AimX, input.AimY)).ToPoint()
+            : Inputs.Mouse.Position;
     }
 
     public void RebindPrimary(KeyAction action, TriggerKey newKey)

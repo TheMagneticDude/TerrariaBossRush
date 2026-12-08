@@ -36,7 +36,7 @@ internal sealed class GameplayState : IDisposable
     private readonly PlayerInput _p1Input;
     private Player _secondPlayer;
     private readonly CoopSession _coopSession = new();
-    private CoopWorld _coopWorld;
+    private CoopMatch _coopWorld;
     private RaceWorld _raceWorld;
 
     private sealed record RaceWorld(
@@ -48,9 +48,6 @@ internal sealed class GameplayState : IDisposable
     }
     private ContentManager _content;
 
-    private sealed record CoopWorld(
-        RoomManager Room, BossManager Bosses, Player Host, Player Guest, Vector2 PreviousCameraPosition,
-        RemotePlayerInterpolation RemotePlayer);
 #if DEBUG
     private PlayerInput _scriptedInput;
     private int _scriptedTick;
@@ -112,6 +109,12 @@ internal sealed class GameplayState : IDisposable
 
     private void ResetCompletedRush()
     {
+        if (_coopWorld != null)
+        {
+            _coopSession.Stop();
+            return;
+        }
+
         _roomManager.ResetRoom();
         _player1.ResetVitals();
         _secondPlayer?.ResetVitals();
@@ -192,30 +195,16 @@ internal sealed class GameplayState : IDisposable
         }
 #endif
 
-        if (_raceWorld != null || _gumUIManager.IsGamePaused)
+        if (_coopWorld is { } coop)
         {
+            coop.Update(gameTime, !_gumUIManager.IsGamePaused);
+            _worldHandler.Update(coop.LocalPlayer.Position);
+            if (coop.Complete && _gumUIManager.CurrentScene == UIScene.Playing)
+                _gumUIManager.ChangeScene(UIScene.Victory);
             return;
         }
 
-        if (_coopWorld is { } coop && _coopSession.Role is { } role)
-        {
-            Player localPlayer = role == CoopRole.Host ? coop.Host : coop.Guest;
-            Player remotePlayer = role == CoopRole.Host ? coop.Guest : coop.Host;
-            if (_coopSession.TakeRemoteSnapshot() is { } remote)
-            {
-                coop.RemotePlayer.AddSnapshot(remote, gameTime.TotalGameTime);
-            }
-
-            coop.RemotePlayer.ApplyPose(remotePlayer, gameTime.TotalGameTime);
-            remotePlayer.AdvanceRemoteAnimation(gameTime);
-
-            coop.Room.ProcessWorldCollisions(localPlayer);
-            localPlayer.Update(gameTime);
-            _coopSession.PublishPlayerSnapshot(new CoopPositions.PlayerSnapshot(
-                localPlayer.Position, localPlayer.AnimationName, localPlayer.FacingRight, gameTime.TotalGameTime));
-            _worldHandler.Update(localPlayer.Position);
-        }
-        else if (_coopWorld == null)
+        if (_raceWorld == null && !_gumUIManager.IsGamePaused)
         {
             _roomManager.Update(_p1Input, gameTime);
 
@@ -386,30 +375,9 @@ internal sealed class GameplayState : IDisposable
             return;
         }
 
-        var projectiles = new ProjectileManager();
-        var remoteInput = new PlayerInput(_inputManager);
-        var hostInput = role == CoopRole.Host ? _p1Input : remoteInput;
-        var guestInput = role == CoopRole.Guest ? _p1Input : remoteInput;
-        var host = PlayerFactory.Create(_content, hostInput, projectiles);
-        var guest = PlayerFactory.Create(_content, guestInput, projectiles);
-        var bosses = new BossManager();
-        var room = new RoomManager(new RoomFactory(), bosses, host, guest);
-
-        BossFactory.Instance.TargetPlayer = host;
-        BossFactory.Instance.Projectiles = projectiles;
-        try
-        {
-            room.LoadCurrentRoom();
-        }
-        finally
-        {
-            BossFactory.Instance.TargetPlayer = _player1;
-            BossFactory.Instance.Projectiles = _projectileManager;
-        }
-
-        _coopWorld = new CoopWorld(room, bosses, host, guest, _worldHandler.CameraPosition,
-            new RemotePlayerInterpolation(_coopSession.IsOnline));
-        _worldHandler.CameraPosition = role == CoopRole.Host ? host.Position : guest.Position;
+        _coopWorld = new CoopMatch(role, _coopSession.Coop, _content, _inputManager, _p1Input,
+            _worldHandler.CameraPosition);
+        _worldHandler.CameraPosition = _coopWorld.LocalPlayer.Position;
         _gumUIManager.ChangeScene(UIScene.Playing);
         _gumUIManager.GameStarted = true;
     }
@@ -440,7 +408,10 @@ internal sealed class GameplayState : IDisposable
             view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
             view.FirstPlayer.Draw(spriteBatch);
             view.SecondPlayer?.Draw(spriteBatch);
-            view.Projectiles?.Draw(spriteBatch);
+            if (_coopWorld is { } coop)
+                coop.DrawProjectiles(spriteBatch);
+            else
+                view.Projectiles?.Draw(spriteBatch);
             view.Room.Draw(spriteBatch);
 
             spriteBatch.End();
@@ -464,9 +435,8 @@ internal sealed class GameplayState : IDisposable
 
         if (_coopWorld is { } coop)
         {
-            Player local = _coopSession.Role == CoopRole.Guest ? coop.Guest : coop.Host;
-            return new(coop.Room, coop.Bosses, coop.Host, coop.Guest, local, null,
-                local.IsDead ? HudOverlay.Death : HudOverlay.None);
+            return new(coop.Room, coop.Bosses, coop.Host, coop.Guest, coop.LocalPlayer, null,
+                coop.Complete ? HudOverlay.Victory : coop.LocalPlayer.IsDead ? HudOverlay.Death : HudOverlay.None);
         }
 
         var overlay = _gumUIManager.CurrentScene == UIScene.Victory ? HudOverlay.Victory :

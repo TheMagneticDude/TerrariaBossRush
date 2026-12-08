@@ -46,6 +46,7 @@ public class GumUIManager
     private VersusLobby _versusLobby;
     private Label _raceHud;
     private FrameworkElement _escapeMenuRoot;
+    private Label _escapeMenuTitle;
     private FrameworkElement _optionsMenuRoot;
 
     private KeyAction? _actionWaitingForRebind = null;
@@ -98,7 +99,7 @@ public class GumUIManager
                 _coopSession.Stop();
                 ChangeScene(UIScene.StartMenu);
                 GameStarted = false;
-            });
+            }, out _escapeMenuTitle);
         _optionsMenuRoot = BuildOptionsMenu();
         _versusLobby = new VersusLobby(_coopSession, () => ChangeScene(UIScene.StartMenu));
         _raceHud = new Label();
@@ -124,6 +125,9 @@ public class GumUIManager
         _startMenuRoot.IsVisible = CurrentScene == UIScene.StartMenu;
         _coopMenuRoot.IsVisible = CurrentScene == UIScene.CoopMenu;
         _escapeMenuRoot.IsVisible = CurrentScene == UIScene.EscapeMenu;
+        if (_escapeMenuRoot.IsVisible)
+            _escapeMenuTitle.Text = _coopSession.Role.HasValue && _coopSession.Coop != null
+                ? "CO-OP IN PROGRESS" : "PAUSED";
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
         _versusLobby.SetVisible(CurrentScene == UIScene.VersusLobby);
         _raceHud.IsVisible = false;

@@ -9,10 +9,10 @@ namespace BossRush.Online;
 
 internal static class RelayProtocol
 {
-    public const string Version = "bossrush-v1";
+    public const string Version = "bossrush-v2";
     public const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     public const int CodeLength = 6;
-    public const int MaxMessageBytes = 512;
+    public const int MaxMessageBytes = 64 * 1024;
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(18);
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 

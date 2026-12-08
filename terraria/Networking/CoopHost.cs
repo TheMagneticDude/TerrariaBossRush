@@ -32,8 +32,13 @@ internal sealed class CoopHost
                 return;
             }
 
+            string hello = exchange is CoopExchange ? "coop-v2" : "hello";
+            if (message != hello)
+                throw new IOException("The guest is using an incompatible game version.");
+
             Console.WriteLine($"Client sent: {message}");
-            await writer.WriteLineAsync("welcome".AsMemory(), cancellationToken).ConfigureAwait(false);
+            string welcome = exchange is CoopExchange ? "welcome-coop-v2" : "welcome";
+            await writer.WriteLineAsync(welcome.AsMemory(), cancellationToken).ConfigureAwait(false);
             await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
             onConnected();
 

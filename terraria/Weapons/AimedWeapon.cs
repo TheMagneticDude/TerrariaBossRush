@@ -13,6 +13,14 @@ public abstract class AimedWeapon : Weapon
     protected Vector2 Hand;
     protected SoundEffect sfx = null;
 
+    internal override Vector2 AimDirection => Direction;
+
+    internal override void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim)
+    {
+        base.ApplyReplica(attacking, timer, rotation, aim);
+        Direction = aim;
+    }
+
     protected virtual float SpriteAngleOffset => 0f;
     protected virtual Vector2 GripOrigin => new Vector2(Texture.Width / 2f, Texture.Height / 2f);
     protected AimedWeapon(Texture2D texture, float duration, AttackDefinition attack = null)

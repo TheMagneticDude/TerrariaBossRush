@@ -18,7 +18,8 @@ internal sealed class CoopClient
         using var reader = new StreamReader(stream, leaveOpen: true);
         using var writer = new StreamWriter(stream, leaveOpen: true);
 
-        await writer.WriteLineAsync("hello".AsMemory(), cancellationToken).ConfigureAwait(false);
+        string hello = exchange is CoopExchange ? "coop-v2" : "hello";
+        await writer.WriteLineAsync(hello.AsMemory(), cancellationToken).ConfigureAwait(false);
         await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
 
         var reply = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
@@ -27,7 +28,8 @@ internal sealed class CoopClient
             throw new IOException("The host disconnected before replying.");
         }
 
-        if (reply != "welcome")
+        string welcome = exchange is CoopExchange ? "welcome-coop-v2" : "welcome";
+        if (reply != welcome)
         {
             throw new IOException("The host sent an unexpected reply.");
         }
