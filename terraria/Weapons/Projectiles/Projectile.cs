@@ -1,3 +1,4 @@
+using terraria.Networking;
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -65,7 +66,12 @@ public abstract class Projectile : IProjectile
     public virtual bool CanHitEnemy(HealthComponent target) => IsActive && CanDealDamage;
     public virtual void OnEnemyHit(HealthComponent target, bool damageApplied) => Destroy();
 
-    protected void DrawSprite(SpriteBatch batch, float scale)
+    protected virtual float SpriteScale => 1f;
+
+    internal CoopShot CaptureCoopShot(CoopShotKind kind) =>
+        new(kind, Position.X, Position.Y, SpriteRotation, SpriteScale, AttackData.Tint.PackedValue);
+
+    public void Draw(SpriteBatch batch)
     {
         ArgumentNullException.ThrowIfNull(batch);
         if (!IsActive)
@@ -75,10 +81,9 @@ public abstract class Projectile : IProjectile
         batch.Draw(Texture, Position, null, AttackData.Tint,
             SpriteRotation,
             new Vector2(Texture.Width / 2f, Texture.Height / 2f),
-            scale, SpriteEffects.None, 0f);
+            SpriteScale, SpriteEffects.None, 0f);
     }
 
-    public abstract void Draw(SpriteBatch spriteBatch);
     public virtual void Destroy() => IsActive = false;
     public virtual void Deactivate() => CanDealDamage = false;
     public virtual void Reactivate() => CanDealDamage = true;

@@ -12,7 +12,7 @@ internal sealed class OnlineCoopException(string message) : IOException(message)
 
 internal static class OnlineCoopClient
 {
-    public static async Task RunAsync(string code, CoopPositions positions, Action<string> onCode,
+    public static async Task RunAsync(string code, CoopExchange exchange, Action<string> onCode,
         TaskCompletionSource ready, CancellationToken token)
     {
         var options = OnlineRelayOptions.Read();
@@ -44,8 +44,8 @@ internal static class OnlineCoopClient
         }
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
-        Task receive = ReceiveAsync(socket, positions, onCode, ready, lifetime.Token);
-        Task send = SendAsync(socket, positions, ready.Task, lifetime.Token);
+        Task receive = ReceiveAsync(socket, exchange, onCode, ready, lifetime.Token);
+        Task send = SendAsync(socket, exchange, ready.Task, lifetime.Token);
         try
         {
             await (await Task.WhenAny(receive, send).ConfigureAwait(false)).ConfigureAwait(false);
@@ -77,7 +77,7 @@ internal static class OnlineCoopClient
         }
     }
 
-    private static async Task ReceiveAsync(ClientWebSocket socket, CoopPositions positions, Action<string> onCode,
+    private static async Task ReceiveAsync(ClientWebSocket socket, CoopExchange exchange, Action<string> onCode,
         TaskCompletionSource ready, CancellationToken token)
     {
         var buffer = new byte[RelayProtocol.MaxMessageBytes + 1];
@@ -106,13 +106,13 @@ internal static class OnlineCoopClient
             else if (message.StartsWith("CODE ", StringComparison.Ordinal) && RelayProtocol.IsCode(message[5..]))
                 onCode(message[5..]);
             else if (ready.Task.IsCompletedSuccessfully)
-                positions.Receive(message);
+                exchange.Receive(message);
             else
                 throw new OnlineCoopException("The relay sent an unexpected response.");
         }
     }
 
-    private static async Task SendAsync(ClientWebSocket socket, CoopPositions positions, Task ready, CancellationToken token)
+    private static async Task SendAsync(ClientWebSocket socket, CoopExchange exchange, Task ready, CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(33));
         long lastPing = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -127,7 +127,7 @@ internal static class OnlineCoopClient
             }
             else if (ready.IsCompletedSuccessfully)
             {
-                await RelayProtocol.WriteAsync(socket, positions.FormatLocal(), timeout.Token).ConfigureAwait(false);
+                await RelayProtocol.WriteAsync(socket, exchange.FormatLocal(), timeout.Token).ConfigureAwait(false);
             }
         }
     }

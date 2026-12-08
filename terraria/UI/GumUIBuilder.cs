@@ -38,7 +38,7 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(CoopSession session, Action onBack, out Label status)
+    internal static FrameworkElement BuildCoopMenu(MultiplayerSession session, Action onBack, out Label status)
     {
         var panel = CreateCenteredColumnPanel();
 
@@ -48,13 +48,12 @@ internal static class GumUIBuilder
         AddButton("Host Online", session.HostOnline);
         AddButton("Host LAN", session.Host);
 
-        panel.AddChild(new Label { Text = "Lobby code or host address" });
+        panel.AddChild(new Label { Text = "Six-character lobby code" });
         var destination = new TextBox { Width = 220, Height = 34 };
         panel.AddChild(destination);
 
         AddButton("Join Online", () => session.JoinOnline(destination.Text));
         AddButton("Join LAN", () => session.JoinLan(destination.Text));
-        AddButton("Join by Address", () => session.Join(destination.Text));
         AddButton("Back", onBack);
 
         status = new Label { Text = string.Empty };
@@ -121,11 +120,12 @@ internal static class GumUIBuilder
     internal static FrameworkElement BuildEscapeMenu(
         Action onResume,
         Action onOpenOptions,
-        Action onReturnToMainMenu)
+        Action onReturnToMainMenu,
+        out Label title)
     {
         var panel = CreateCenteredColumnPanel();
 
-        var title = new Label { Text = "PAUSED" };
+        title = new Label { Text = "PAUSED" };
         panel.AddChild(title);
 
         var resumeBtn = new Button { Text = "Resume", Width = 220, Height = 40 };

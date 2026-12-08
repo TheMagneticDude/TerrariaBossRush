@@ -8,6 +8,7 @@ namespace terraria.Bosses;
 
 public interface IBoss : IEntity
 {
+    IEntity Target { get; set; }
     HealthComponent Health { get; }
     int ContactDamage { get; } 
 }

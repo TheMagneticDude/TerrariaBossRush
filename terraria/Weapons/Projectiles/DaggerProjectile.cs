@@ -96,6 +96,4 @@ public sealed class DaggerProjectile : Projectile
             Destroy();
         }
     }
-
-    public override void Draw(SpriteBatch batch) => DrawSprite(batch, 1f);
 }

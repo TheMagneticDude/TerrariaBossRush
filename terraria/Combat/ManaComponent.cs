@@ -39,6 +39,8 @@ public class ManaComponent
         CurrentMana = Math.Min(MaxMana, CurrentMana + amount);
     }
 
+    internal void ApplyReplica(int mana) => CurrentMana = Math.Clamp(mana, 0, MaxMana);
+
     public void Reset()
     {
         CurrentMana = MaxMana;

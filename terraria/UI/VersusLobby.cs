@@ -7,14 +7,14 @@ namespace terraria.UI;
 
 internal sealed class VersusLobby
 {
-    private readonly CoopSession _session;
+    private readonly MultiplayerSession _session;
     private readonly StackPanel _panel;
     private readonly TextBox _username;
     private readonly Label _status;
     private readonly Label _leaderboard;
     private string _validationError;
 
-    public VersusLobby(CoopSession session, Action onBack)
+    public VersusLobby(MultiplayerSession session, Action onBack)
     {
         _session = session;
         _panel = GumUIBuilder.CreateCenteredColumnPanel();

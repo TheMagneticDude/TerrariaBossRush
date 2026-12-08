@@ -119,6 +119,13 @@ public class HealthComponent
         IsInvulnerable = _invulnerabilityTimer > 0f;
     }
 
+    internal void ApplyReplica(int health, bool hitFlash)
+    {
+        CurrentHealth = Math.Clamp(health, 0, MaxHealth);
+        IsDead = CurrentHealth == 0;
+        _hitFlashTimer = hitFlash ? HitFlashDuration : 0f;
+    }
+
     public void Reset()
     {
         CurrentHealth = MaxHealth;

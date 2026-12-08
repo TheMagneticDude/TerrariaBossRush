@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -154,8 +153,6 @@ internal sealed class RelayService : IDisposable
 
             using var messages = Limit(65, TimeSpan.FromSeconds(1));
             long waitingSince = Stopwatch.GetTimestamp();
-            long? firstSample = null;
-            long firstArrival = 0;
             while (!token.IsCancellationRequested)
             {
                 deadline.CancelAfter(RelayProtocol.IdleTimeout);
@@ -177,24 +174,8 @@ internal sealed class RelayService : IDisposable
 
                 if (message == "PING")
                     peer.Control("PONG");
-                else if (IsSnapshot(message, out long? sample))
-                {
-                    if (sample is long ticks)
-                    {
-                        if (firstSample == null)
-                        {
-                            firstSample = ticks;
-                            firstArrival = Stopwatch.GetTimestamp();
-                        }
-                        if (ticks < firstSample ||
-                            ticks - firstSample > (Stopwatch.GetElapsedTime(firstArrival) + TimeSpan.FromSeconds(5)).Ticks)
-                        {
-                            peer.Control("ERROR MALFORMED");
-                            return;
-                        }
-                    }
+                else if (IsSnapshot(message))
                     _rooms.Forward(room, peer, message);
-                }
                 else
                 {
                     peer.Control("ERROR MALFORMED");
@@ -217,26 +198,10 @@ internal sealed class RelayService : IDisposable
         }
     }
 
-    private static bool IsSnapshot(string message, out long? sample)
-    {
-        sample = null;
-        if (message == "position")
-            return true;
-        var parts = message.Split(' ');
-        if (parts.Length == 6 && parts[0] == "position" &&
-            float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) && float.IsFinite(x) &&
-            float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float y) && float.IsFinite(y) &&
-            Math.Abs(x) <= 1_000_000 && Math.Abs(y) <= 1_000_000 &&
-            parts[3] is "Idle" or "Walk" or "Jump" or "Fall" or "UseItem" &&
-            parts[4] is "0" or "1" &&
-            long.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out long ticks) &&
-            ticks <= TimeSpan.FromDays(30).Ticks)
-        {
-            sample = ticks;
-            return true;
-        }
-        return false;
-    }
+    private static bool IsSnapshot(string message) =>
+        message == "coop" ||
+        (message.StartsWith("input {", StringComparison.Ordinal) && message.Length <= 512 && message.EndsWith('}')) ||
+        (message.StartsWith("world {", StringComparison.Ordinal) && message.EndsWith('}'));
 
     private static RateLimiter Limit(int permits, TimeSpan window) =>
         new FixedWindowRateLimiter(new() { PermitLimit = permits, Window = window, AutoReplenishment = true });

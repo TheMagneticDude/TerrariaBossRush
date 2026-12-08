@@ -4,7 +4,7 @@ using terraria.Networking;
 
 namespace terraria;
 
-internal sealed class RaceMatch(CoopRole role, RaceSnapshot local)
+internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local)
 {
     public RaceSnapshot Local { get; private set; } = local;
 
@@ -19,10 +19,10 @@ internal sealed class RaceMatch(CoopRole role, RaceSnapshot local)
     {
         if (Local.State == RaceState.Ready)
         {
-            if (role == CoopRole.Guest && opponent.State == RaceState.Ready)
+            if (role == MultiplayerRole.Guest && opponent.State == RaceState.Ready)
                 return;
 
-            long start = role == CoopRole.Host
+            long start = role == MultiplayerRole.Host
                 ? Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency
                 : opponent.StartTimestamp;
             Local = Local with { State = RaceState.Countdown, StartTimestamp = start };
