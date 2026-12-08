@@ -53,17 +53,17 @@ public class GumUIManager
     private Button _buttonWaitingForRebind = null;
     private readonly Dictionary<KeyAction, Button> _keybindButtons = new();
 
-    private readonly CoopSession _coopSession;
+    private readonly MultiplayerSession _multiplayerSession;
 
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
 
-    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, CoopSession coopSession,
+    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, MultiplayerSession multiplayerSession,
         Action onLeaveVictory)
     {
         _game = game;
         _playerInput = playerInput;
         _onExitGame = onExitGame;
-        _coopSession = coopSession;
+        _multiplayerSession = multiplayerSession;
         _onLeaveVictory = onLeaveVictory;
     }
 
@@ -84,10 +84,10 @@ public class GumUIManager
             onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
 #endif
             onQuit: () => _onExitGame?.Invoke());
-        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(_coopSession,
+        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(_multiplayerSession,
             onBack: () =>
             {
-                _coopSession.Stop();
+                _multiplayerSession.Stop();
                 ChangeScene(UIScene.StartMenu);
             },
             status: out _coopStatus);
@@ -96,12 +96,12 @@ public class GumUIManager
             onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
             onReturnToMainMenu: () =>
             {
-                _coopSession.Stop();
+                _multiplayerSession.Stop();
                 ChangeScene(UIScene.StartMenu);
                 GameStarted = false;
             }, out _escapeMenuTitle);
         _optionsMenuRoot = BuildOptionsMenu();
-        _versusLobby = new VersusLobby(_coopSession, () => ChangeScene(UIScene.StartMenu));
+        _versusLobby = new VersusLobby(_multiplayerSession, () => ChangeScene(UIScene.StartMenu));
         _raceHud = new Label();
         _raceHud.AddToRoot();
         _raceHud.Visual.Anchor(Anchor.Top);
@@ -126,7 +126,7 @@ public class GumUIManager
         _coopMenuRoot.IsVisible = CurrentScene == UIScene.CoopMenu;
         _escapeMenuRoot.IsVisible = CurrentScene == UIScene.EscapeMenu;
         if (_escapeMenuRoot.IsVisible)
-            _escapeMenuTitle.Text = _coopSession.Role.HasValue && _coopSession.Coop != null
+            _escapeMenuTitle.Text = _multiplayerSession.Role.HasValue && _multiplayerSession.Coop != null
                 ? "CO-OP IN PROGRESS" : "PAUSED";
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
         _versusLobby.SetVisible(CurrentScene == UIScene.VersusLobby);
@@ -316,9 +316,9 @@ public class GumUIManager
 
     public void Draw()
     {
-        if (CurrentScene == UIScene.CoopMenu && _coopStatus.Text != _coopSession.StatusText)
+        if (CurrentScene == UIScene.CoopMenu && _coopStatus.Text != _multiplayerSession.StatusText)
         {
-            _coopStatus.Text = _coopSession.StatusText;
+            _coopStatus.Text = _multiplayerSession.StatusText;
         }
 
         if (CurrentScene == UIScene.VersusLobby)

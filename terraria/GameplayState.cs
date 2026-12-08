@@ -35,7 +35,7 @@ internal sealed class GameplayState : IDisposable
     private Player _player1;
     private readonly PlayerInput _p1Input;
     private Player _secondPlayer;
-    private readonly CoopSession _coopSession = new();
+    private readonly MultiplayerSession _multiplayerSession = new();
     private CoopMatch _coopWorld;
     private RaceWorld _raceWorld;
 
@@ -103,7 +103,7 @@ internal sealed class GameplayState : IDisposable
         _uiManager = new UIManager(content);
         InitializeRooms();
 
-        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _coopSession, ResetCompletedRush);
+        _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _multiplayerSession, ResetCompletedRush);
         _gumUIManager.Initialize();
     }
 
@@ -111,7 +111,7 @@ internal sealed class GameplayState : IDisposable
     {
         if (_coopWorld != null)
         {
-            _coopSession.Stop();
+            _multiplayerSession.Stop();
             return;
         }
 
@@ -236,14 +236,14 @@ internal sealed class GameplayState : IDisposable
 
     private void UpdateRace(GameTime gameTime)
     {
-        if (_coopSession.Role is not { } role || _coopSession.LocalRace is not { } local)
+        if (_multiplayerSession.Role is not { } role || _multiplayerSession.LocalRace is not { } local)
         {
             if (_raceWorld != null)
                 LeaveRace();
             return;
         }
 
-        if (_coopSession.RemoteRace is not { } remote)
+        if (_multiplayerSession.RemoteRace is not { } remote)
             return;
 
         var race = _raceWorld ?? BeginRace(new RaceMatch(role, local));
@@ -260,12 +260,12 @@ internal sealed class GameplayState : IDisposable
 
         if (race.Match.Local != local)
         {
-            _coopSession.PublishRace(race.Match.Local);
-            if (role == CoopRole.Host && race.Match.Local.State == RaceState.Finished)
+            _multiplayerSession.PublishRace(race.Match.Local);
+            if (role == MultiplayerRole.Host && race.Match.Local.State == RaceState.Finished)
                 RecordRaceResult(race, race.Match.Local);
         }
 
-        if (role == CoopRole.Host && !race.RemoteRecorded && remote.State == RaceState.Finished)
+        if (role == MultiplayerRole.Host && !race.RemoteRecorded && remote.State == RaceState.Finished)
         {
             race.RemoteRecorded = true;
             RecordRaceResult(race, remote);
@@ -355,9 +355,9 @@ internal sealed class GameplayState : IDisposable
 
     private void UpdateCoopSession()
     {
-        _coopSession.Update();
+        _multiplayerSession.Update();
 
-        if (_coopWorld != null && _coopSession.Role == null)
+        if (_coopWorld != null && _multiplayerSession.Role == null)
         {
             _worldHandler.CameraPosition = _coopWorld.PreviousCameraPosition;
             _coopWorld = null;
@@ -369,13 +369,13 @@ internal sealed class GameplayState : IDisposable
             return;
         }
 
-        if (_coopWorld != null || _coopSession.Role is not { } role ||
+        if (_coopWorld != null || _multiplayerSession.Role is not { } role ||
             _gumUIManager.CurrentScene != UIScene.CoopMenu)
         {
             return;
         }
 
-        _coopWorld = new CoopMatch(role, _coopSession.Coop, _content, _inputManager, _p1Input,
+        _coopWorld = new CoopMatch(role, _multiplayerSession.Coop, _content, _inputManager, _p1Input,
             _worldHandler.CameraPosition);
         _worldHandler.CameraPosition = _coopWorld.LocalPlayer.Position;
         _gumUIManager.ChangeScene(UIScene.Playing);
@@ -456,7 +456,7 @@ internal sealed class GameplayState : IDisposable
 
     public void Dispose()
     {
-        _coopSession.Dispose();
+        _multiplayerSession.Dispose();
         if (_roomManager != null && _combatManager != null)
         {
             _roomManager.RoomLoaded -= _combatManager.Clear;

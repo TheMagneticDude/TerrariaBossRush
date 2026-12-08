@@ -16,7 +16,7 @@ namespace terraria;
 
 internal sealed class CoopMatch
 {
-    private readonly CoopRole _role;
+    private readonly MultiplayerRole _role;
     private readonly CoopExchange _exchange;
     private readonly PlayerInput _localInput;
     private readonly PlayerInput _guestInput;
@@ -36,11 +36,11 @@ internal sealed class CoopMatch
     public ProjectileManager Projectiles { get; } = new();
     public Player Host { get; }
     public Player Guest { get; }
-    public Player LocalPlayer => _role == CoopRole.Host ? Host : Guest;
+    public Player LocalPlayer => _role == MultiplayerRole.Host ? Host : Guest;
     public Vector2 PreviousCameraPosition { get; }
     public bool Complete { get; private set; }
 
-    public CoopMatch(CoopRole role, CoopExchange exchange, ContentManager content, InputManager inputs,
+    public CoopMatch(MultiplayerRole role, CoopExchange exchange, ContentManager content, InputManager inputs,
         PlayerInput localInput, Vector2 previousCameraPosition)
     {
         _role = role;
@@ -50,7 +50,7 @@ internal sealed class CoopMatch
         _guestControls = new CoopInput(0, false, false, false, 0, 0, new byte[CoopInput.Actions.Length]);
         PreviousCameraPosition = previousCameraPosition;
 
-        Host = PlayerFactory.Create(content, role == CoopRole.Host ? localInput : new PlayerInput(inputs), Projectiles);
+        Host = PlayerFactory.Create(content, role == MultiplayerRole.Host ? localInput : new PlayerInput(inputs), Projectiles);
         Guest = PlayerFactory.Create(content, _guestInput, Projectiles);
         Room = new RoomManager(new RoomFactory(Host, Projectiles), Bosses, Host, Guest);
         _combat = new CombatManager(Projectiles);
@@ -68,7 +68,7 @@ internal sealed class CoopMatch
 
     public void Update(GameTime gameTime, bool acceptsInput)
     {
-        if (_role == CoopRole.Host)
+        if (_role == MultiplayerRole.Host)
             UpdateHost(gameTime, acceptsInput);
         else
             UpdateGuest(gameTime, acceptsInput);
@@ -205,7 +205,7 @@ internal sealed class CoopMatch
 
     public void DrawProjectiles(SpriteBatch batch)
     {
-        if (_role == CoopRole.Host)
+        if (_role == MultiplayerRole.Host)
         {
             Projectiles.Draw(batch);
             return;

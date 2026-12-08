@@ -38,7 +38,7 @@ internal static class GumUIBuilder
         return panel;
     }
 
-    internal static FrameworkElement BuildCoopMenu(CoopSession session, Action onBack, out Label status)
+    internal static FrameworkElement BuildCoopMenu(MultiplayerSession session, Action onBack, out Label status)
     {
         var panel = CreateCenteredColumnPanel();
 

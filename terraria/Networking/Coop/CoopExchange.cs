@@ -5,7 +5,7 @@ using BossRush.Online;
 
 namespace terraria.Networking;
 
-internal sealed class CoopExchange(CoopRole role) : ISnapshotExchange
+internal sealed class CoopExchange(MultiplayerRole role) : ISnapshotExchange
 {
     private readonly object _gate = new();
     private CoopInput _localInput;
@@ -49,7 +49,7 @@ internal sealed class CoopExchange(CoopRole role) : ISnapshotExchange
         {
             if (message.Length <= RelayProtocol.MaxMessageBytes)
             {
-                if (role == CoopRole.Host && message.StartsWith("input ", StringComparison.Ordinal))
+                if (role == MultiplayerRole.Host && message.StartsWith("input ", StringComparison.Ordinal))
                 {
                     var input = JsonSerializer.Deserialize<CoopInput>(message.AsSpan(6));
                     if (input?.Presses?.Length == CoopInput.Actions.Length &&
@@ -60,7 +60,7 @@ internal sealed class CoopExchange(CoopRole role) : ISnapshotExchange
                         return;
                     }
                 }
-                else if (role == CoopRole.Guest && message.StartsWith("world ", StringComparison.Ordinal))
+                else if (role == MultiplayerRole.Guest && message.StartsWith("world ", StringComparison.Ordinal))
                 {
                     var frame = JsonSerializer.Deserialize<CoopFrame>(message.AsSpan(6));
                     if (frame?.Host != null && frame.Guest != null &&

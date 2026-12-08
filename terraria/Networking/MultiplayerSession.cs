@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace terraria.Networking;
 
-internal enum CoopRole
+internal enum MultiplayerRole
 {
     Host,
     Guest
@@ -14,24 +14,22 @@ internal enum CoopRole
 
 internal enum MultiplayerMode { Coop, Versus }
 
-internal sealed class CoopSession : IDisposable
+internal sealed class MultiplayerSession : IDisposable
 {
-    private readonly CoopHost _host = new();
-    private readonly CoopClient _client = new();
     private ConnectionAttempt _attempt;
 
     private sealed record ConnectionAttempt(
-        CoopRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake, ISnapshotExchange Exchange, OnlineLobby Lobby = null);
+        MultiplayerRole Role, CancellationTokenSource Cancellation, Task Connection, Task Handshake, ISnapshotExchange Exchange, OnlineLobby Lobby = null);
 
     private sealed class OnlineLobby
     {
         public string Code;
     }
 
-    public CoopRole? Role { get; private set; }
+    public MultiplayerRole? Role { get; private set; }
     public string StatusText { get; private set; } = string.Empty;
 
-    public void Host() => Start(CoopRole.Host, MultiplayerMode.Coop);
+    public void Host() => Start(MultiplayerRole.Host, MultiplayerMode.Coop);
     public void JoinLan(string input)
     {
         if (_attempt != null)
@@ -44,7 +42,7 @@ internal sealed class CoopSession : IDisposable
             return;
         }
 
-        Start(CoopRole.Guest, MultiplayerMode.Coop, lobbyCode: code);
+        Start(MultiplayerRole.Guest, MultiplayerMode.Coop, lobbyCode: code);
     }
 
     public void HostOnline() => StartOnline(null);
@@ -72,18 +70,18 @@ internal sealed class CoopSession : IDisposable
         StatusText = code == null ? "Creating online lobby..." : $"Joining online lobby {code}...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var exchange = new CoopExchange(code == null ? CoopRole.Host : CoopRole.Guest);
+        var exchange = new CoopExchange(code == null ? MultiplayerRole.Host : MultiplayerRole.Guest);
         var lobby = new OnlineLobby();
         Task connection = Task.Run(() => OnlineCoopClient.RunAsync(code, exchange,
             value => Volatile.Write(ref lobby.Code, value), handshake, cancellation.Token));
-        _attempt = new ConnectionAttempt(code == null ? CoopRole.Host : CoopRole.Guest,
+        _attempt = new ConnectionAttempt(code == null ? MultiplayerRole.Host : MultiplayerRole.Guest,
             cancellation, connection, handshake.Task, exchange, lobby);
     }
 
-    public void HostRace(string username) => Start(CoopRole.Host, MultiplayerMode.Versus, username);
-    public void JoinRace(string username) => Start(CoopRole.Guest, MultiplayerMode.Versus, username);
+    public void HostRace(string username) => Start(MultiplayerRole.Host, MultiplayerMode.Versus, username);
+    public void JoinRace(string username) => Start(MultiplayerRole.Guest, MultiplayerMode.Versus, username);
 
-    private void Start(CoopRole role, MultiplayerMode mode,
+    private void Start(MultiplayerRole role, MultiplayerMode mode,
         string username = null, string lobbyCode = null)
     {
         if (_attempt != null)
@@ -94,10 +92,10 @@ internal sealed class CoopSession : IDisposable
         bool isVersus = mode == MultiplayerMode.Versus;
         int port = isVersus ? 5051 : 5050;
 
-        if (role == CoopRole.Host && !isVersus)
+        if (role == MultiplayerRole.Host && !isVersus)
             lobbyCode = LanLobby.CreateCode();
 
-        StatusText = role == CoopRole.Host
+        StatusText = role == MultiplayerRole.Host
             ? lobbyCode == null ? $"Waiting for a guest on port {port}..." : $"LAN code: {lobbyCode}  |  Waiting for a guest..."
             : lobbyCode == null ? $"Connecting to {IPAddress.Loopback}:{port}..." : $"Looking for lobby {lobbyCode}...";
         var cancellation = new CancellationTokenSource();
@@ -106,8 +104,8 @@ internal sealed class CoopSession : IDisposable
             ? new RaceSnapshotExchange(username)
             : new CoopExchange(role);
         void OnConnected() => handshake.TrySetResult();
-        Task connection = role == CoopRole.Host
-            ? _host.RunAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token, lobbyCode)
+        Task connection = role == MultiplayerRole.Host
+            ? TcpSession.HostAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token, lobbyCode)
             : ConnectGuestAsync(OnConnected, port, exchange, lobbyCode, cancellation.Token);
         _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange);
         if (!connection.IsCompleted)
@@ -122,7 +120,7 @@ internal sealed class CoopSession : IDisposable
         string hostAddress = lobbyCode == null ? IPAddress.Loopback.ToString()
             : await LanLobby.FindHostAsync(lobbyCode, cancellationToken).ConfigureAwait(false);
 
-        await _client.RunAsync(onConnected, hostAddress, port, exchange, cancellationToken).ConfigureAwait(false);
+        await TcpSession.JoinAsync(onConnected, hostAddress, port, exchange, cancellationToken).ConfigureAwait(false);
     }
 
     public void Update()
@@ -145,7 +143,7 @@ internal sealed class CoopSession : IDisposable
                     Role.HasValue ? "Peer disconnected." :
                     attempt.Lobby != null ? "The online relay disconnected. Try again." :
                     attempt.Connection.Exception?.GetBaseException() is TimeoutException timeout ? timeout.Message :
-                    attempt.Role == CoopRole.Host ? "Could not host. Try again." : "Could not connect. Try again.";
+                    attempt.Role == MultiplayerRole.Host ? "Could not host. Try again." : "Could not connect. Try again.";
             }
 
             Role = null;

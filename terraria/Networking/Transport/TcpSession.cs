@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 
 namespace terraria.Networking;
 
-internal sealed class CoopHost
+internal static class TcpSession
 {
-    public async Task RunAsync(Action onConnected, IPAddress bindAddress, int port,
+    public static async Task HostAsync(Action onConnected, IPAddress bindAddress, int port,
         ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -25,6 +25,7 @@ internal sealed class CoopHost
             using var reader = new StreamReader(stream, leaveOpen: true);
             using var writer = new StreamWriter(stream, leaveOpen: true);
 
+            var (hello, welcome) = GetHandshake(exchange);
             var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
             if (message is null)
             {
@@ -32,12 +33,10 @@ internal sealed class CoopHost
                 return;
             }
 
-            string hello = exchange is CoopExchange ? "coop-v2" : "hello";
             if (message != hello)
                 throw new IOException("The guest is using an incompatible game version.");
 
             Console.WriteLine($"Client sent: {message}");
-            string welcome = exchange is CoopExchange ? "welcome-coop-v2" : "welcome";
             await writer.WriteLineAsync(welcome.AsMemory(), cancellationToken).ConfigureAwait(false);
             await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
             onConnected();
@@ -63,6 +62,64 @@ internal sealed class CoopHost
             listener.Stop();
         }
     }
+
+    public static async Task JoinAsync(Action onConnected, string hostAddress, int port,
+        ISnapshotExchange exchange, CancellationToken cancellationToken)
+    {
+        using var client = new TcpClient { NoDelay = true };
+        await client.ConnectAsync(hostAddress, port, cancellationToken).ConfigureAwait(false);
+
+        using NetworkStream stream = client.GetStream();
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        using var writer = new StreamWriter(stream, leaveOpen: true);
+
+        var (hello, welcome) = GetHandshake(exchange);
+        await writer.WriteLineAsync(hello.AsMemory(), cancellationToken).ConfigureAwait(false);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        var reply = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+        if (reply is null)
+        {
+            throw new IOException("The host disconnected before replying.");
+        }
+
+        if (reply != welcome)
+        {
+            throw new IOException("The host sent an unexpected reply.");
+        }
+
+        Console.WriteLine($"Server replied: {reply}");
+        onConnected();
+
+        await writer.WriteLineAsync("ping".AsMemory(), cancellationToken).ConfigureAwait(false);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        var pong = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+        if (pong != "pong")
+        {
+            throw new IOException("The host did not reply with pong.");
+        }
+
+        Console.WriteLine("Server replied: pong");
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+        {
+            await exchange.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
+            var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+            if (message is null)
+            {
+                break;
+            }
+
+            exchange.Receive(message);
+        }
+
+        Console.WriteLine("Host disconnected.");
+    }
+
+    private static (string Hello, string Welcome) GetHandshake(ISnapshotExchange exchange) =>
+        exchange is CoopExchange ? ("coop-v2", "welcome-coop-v2") : ("hello", "welcome");
+
     private static async Task<TcpClient> AcceptGuestAsync(
         TcpListener listener, string lobbyCode, CancellationToken cancellationToken)
     {
@@ -92,5 +149,4 @@ internal sealed class CoopHost
             }
         }
     }
-
 }
