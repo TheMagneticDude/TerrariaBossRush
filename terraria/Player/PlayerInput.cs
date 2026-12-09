@@ -41,6 +41,7 @@ public enum KeyAction
 public class PlayerInput
 {
     public Dictionary<KeyAction, MultiBind> KeyBinds { get; private set; }
+    public bool BlockItemInput { get; set; }
     InputManager Inputs {get;set;}
 
     private (bool Left, bool Right, bool Jump)? _movementOverride;
@@ -130,6 +131,11 @@ public class PlayerInput
 
     public bool IsNewPress(KeyAction action)
     {
+        if (BlockItemInput && (action == KeyAction.Attack || action == KeyAction.UseItem))
+        {
+            return false;
+        }
+
         if (GameplayMuted)
             return false;
 
