@@ -56,6 +56,7 @@ internal sealed class GameplayState : IDisposable
     private MusicPlayer _music;
 
     private WorldHandler _worldHandler;
+    private Texture2D _menuBackground;
     private List<Texture2D> _backgroundTextures;
 
     private UIManager _uiManager;
@@ -123,7 +124,13 @@ internal sealed class GameplayState : IDisposable
 
     private void LoadVisuals(ContentManager content, GraphicsDevice graphicsDevice)
     {
-        _backgroundTextures = [content.Load<Texture2D>("Background/Forestbackground")];
+        _menuBackground = content.Load<Texture2D>("Background/Forestbackground");
+
+        _backgroundTextures = [
+            content.Load<Texture2D>("Background/mushroom"),
+            content.Load<Texture2D>("Background/crimson"),
+            content.Load<Texture2D>("Background/honeycomb")
+        ];
         _worldHandler = new WorldHandler(WindowWidth, WindowHeight, _backgroundTextures);
         _statusEffectPixel = new Texture2D(graphicsDevice, 1, 1);
         _statusEffectPixel.SetData(new[] { Color.White });
@@ -446,7 +453,17 @@ internal sealed class GameplayState : IDisposable
 
     private void DrawBackground(SpriteBatch spriteBatch)
     {
-        Texture2D background = _backgroundTextures[_worldHandler.BackgroundID];
+        Texture2D background;
+
+        if (!_gumUIManager.GameStarted)
+        {
+            background = _menuBackground;
+        }
+        else
+        {
+            background = _backgroundTextures[_worldHandler.BackgroundID];
+        }
+        
         Rectangle tiledArea = new Rectangle(-background.Width, -(int)(background.Height / 2f), 5000, 5000);
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearWrap);
         // A source rectangle larger than the texture triggers tiling.

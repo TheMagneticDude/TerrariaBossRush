@@ -28,12 +28,12 @@ public sealed class WorldCollisionHandler
 
         float movementMultiplier = e is IBoss boss ? boss.Health.Effects.MovementMultiplier : 1f;
 
-        if (e is EyeOfCthulhu)
+        if (e is EyeOfCthulhu || e is QueenBee)
         {
             e.Position += e.Velocity * movementMultiplier;
             e.Hitbox.Update(e.Position);
             return;
-        }//eye should be incorporeal and unaffected by collision
+        }//eye and bee should be incorporeal and unaffected by collision
        
 
 

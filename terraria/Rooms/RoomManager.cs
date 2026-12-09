@@ -1,8 +1,8 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
+using terraria.World;
 using terraria.Blocks;
 using terraria.Bosses;
 using terraria.Players;
@@ -33,9 +33,16 @@ public class RoomManager
  
     private readonly string[] _roomFiles =
     {
-        "SlimeRoom.csv",
-        "CthulhuRoom.csv",
-        "BeeRoom.csv"
+        "slime_room.csv",
+        "cthulhu_room.csv",
+        "bee_room.csv"
+    };
+
+    private readonly int[] _roomBackgrounds =
+    {
+        0,
+        1,
+        2
     };
 
     private int _currRoom;
@@ -78,6 +85,7 @@ public class RoomManager
     {
         Revision++;
         RoomLoaded?.Invoke();
+        _worldHandler.SetBackground(_roomBackgrounds[_currRoom]);
         _blocks.Clear();
         _specialBlocks.Clear();
         _bossManager.Clear();
