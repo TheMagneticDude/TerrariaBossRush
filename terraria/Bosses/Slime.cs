@@ -95,12 +95,12 @@ public class Slime: IBoss, IAuthoredCombatHitbox
 
     internal CoopBossPose CaptureCoopPose() =>
         new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
-            false, true, 0f);
+            false, true, 0f, Health.Effects.CaptureVisualState());
 
     internal void ApplyCoopPose(CoopBossPose pose)
     {
         Position = new Vector2(pose.X, pose.Y);
-        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        Health.ApplyReplica(pose.Health, pose.HitFlash, pose.Effects);
         string animation = pose.AltAnimation ? "slime" : "slime";
         if (_animationName != animation)
             SetAnimation(animation);

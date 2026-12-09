@@ -1,3 +1,4 @@
+using terraria.Combat;
 using terraria.Players;
 
 namespace terraria.Networking;
@@ -19,10 +20,10 @@ internal sealed record CoopFrame(int Stage, int RoomRevision, long Tick, bool Co
 
 internal sealed record CoopPlayerPose(float X, float Y, Player.PlayerState Animation, bool Right,
     int Health, int Mana, int Slot, bool HitFlash, bool Attacking, float AttackTime, float Rotation,
-    float AimX, float AimY);
+    float AimX, float AimY, StatusEffectVisualState Effects);
 
 internal readonly record struct CoopBossPose(float X, float Y, int Health, bool HitFlash, bool AltAnimation,
-    bool Right, float Rotation);
+    bool Right, float Rotation, StatusEffectVisualState Effects);
 
 internal enum CoopShotKind { Dagger, Arrow, Bolt, Stinger }
 

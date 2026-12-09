@@ -87,12 +87,12 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
 
     internal CoopBossPose CaptureCoopPose() =>
         new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
-            _animationName == "cthulhu-phase-2", _facingRight, Rotation);
+            _animationName == "cthulhu-phase-2", _facingRight, Rotation, Health.Effects.CaptureVisualState());
 
     internal void ApplyCoopPose(CoopBossPose pose)
     {
         Position = new Vector2(pose.X, pose.Y);
-        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        Health.ApplyReplica(pose.Health, pose.HitFlash, pose.Effects);
         _facingRight = pose.Right;
         Rotation = pose.Rotation;
         string animation = pose.AltAnimation ? "cthulhu-phase-2" : "cthulhu-phase-1";

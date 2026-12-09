@@ -119,11 +119,12 @@ public class HealthComponent
         IsInvulnerable = _invulnerabilityTimer > 0f;
     }
 
-    internal void ApplyReplica(int health, bool hitFlash)
+    internal void ApplyReplica(int health, bool hitFlash, StatusEffectVisualState effects)
     {
         CurrentHealth = Math.Clamp(health, 0, MaxHealth);
         IsDead = CurrentHealth == 0;
         _hitFlashTimer = hitFlash ? HitFlashDuration : 0f;
+        Effects.ApplyVisualState(IsDead ? default : effects);
     }
 
     public void Reset()

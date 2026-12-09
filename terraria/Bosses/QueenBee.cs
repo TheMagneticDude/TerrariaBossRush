@@ -104,12 +104,12 @@ public class QueenBee : IBoss, IAuthoredCombatHitbox
 
     internal CoopBossPose CaptureCoopPose() =>
         new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
-            _animationName == "queen-bee-attack", _facingRight, 0f);
+            _animationName == "queen-bee-attack", _facingRight, 0f, Health.Effects.CaptureVisualState());
 
     internal void ApplyCoopPose(CoopBossPose pose)
     {
         Position = new Vector2(pose.X, pose.Y);
-        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        Health.ApplyReplica(pose.Health, pose.HitFlash, pose.Effects);
         _facingRight = pose.Right;
         string animation = pose.AltAnimation ? "queen-bee-attack" : "queen-bee-idle";
         if (_animationName != animation)

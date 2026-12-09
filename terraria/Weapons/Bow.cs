@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using terraria.Combat;
@@ -11,7 +12,13 @@ public sealed class Bow : ProjectileWeapon
         Texture2D projectileTexture,
         ProjectileManager projectiles,
         AttackDefinition attack = null)
-        : base(texture, projectileTexture, projectiles, attackProvider : () => TerrariaStats.WoodenBow,
+        : this(texture, projectileTexture, projectiles, () => attack ?? TerrariaStats.WoodenBow)
+    {
+    }
+
+    internal Bow(Texture2D texture, Texture2D projectileTexture, ProjectileManager projectiles,
+        Func<AttackDefinition> attackProvider)
+        : base(texture, projectileTexture, projectiles, attackProvider,
             attackDuration: 0.4f, projectileSpeed: 650f, spawnOffset: 18f)
     {
     }

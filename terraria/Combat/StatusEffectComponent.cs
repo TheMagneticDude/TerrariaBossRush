@@ -8,6 +8,8 @@ public sealed class StatusEffectComponent
 {
     private readonly Dictionary<StatusEffectType, ActiveStatusEffect> _activeEffects =
         new Dictionary<StatusEffectType, ActiveStatusEffect>();
+        
+    private byte _replicaEffects;
 
     public float AnimationTimeSeconds { get; private set; }
 
@@ -26,7 +28,8 @@ public sealed class StatusEffectComponent
 
     public bool Has(StatusEffectType type)
     {
-        return _activeEffects.ContainsKey(type);
+        return _activeEffects.ContainsKey(type) ||
+            ((uint)type < 8 && (_replicaEffects & (1 << (int)type)) != 0);
     }
 
     public Color Tint(Color color)
@@ -94,6 +97,26 @@ public sealed class StatusEffectComponent
     public void Clear()
     {
         _activeEffects.Clear();
+        _replicaEffects = 0;
         AnimationTimeSeconds = 0;
     }
+
+    internal StatusEffectVisualState CaptureVisualState()
+    {
+        byte active = 0;
+        foreach (StatusEffectType type in _activeEffects.Keys)
+        {
+            active |= (byte)(1 << (int)type);
+        }
+
+        return new StatusEffectVisualState(active, AnimationTimeSeconds);
+    }
+
+    internal void ApplyVisualState(StatusEffectVisualState state)
+    {
+        _replicaEffects = state.Active;
+        AnimationTimeSeconds = state.AnimationTimeSeconds;
+    }
 }
+
+internal readonly record struct StatusEffectVisualState(byte Active, float AnimationTimeSeconds);
