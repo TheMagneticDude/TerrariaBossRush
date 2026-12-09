@@ -70,18 +70,43 @@ internal static class GumUIBuilder
     {
         var panel = CreateCenteredColumnPanel();
 
-        var title = new Label { Text =  AppName};
+        var title = new Label { Text = "LAN Co-op" };
         panel.AddChild(title);
 
-        AddButton("Host Online", session.HostOnline);
-        AddButton("Host LAN", session.Host);
+        bool online = false;
+        var host = AddButton("Host LAN", () =>
+        {
+            if (online)
+                session.HostOnline();
+            else
+                session.HostLan();
+        });
 
-        panel.AddChild(new Label { Text = "Six-character lobby code" });
+        var codeLabel = new Label { Text = "Six-character LAN lobby code" };
+        panel.AddChild(codeLabel);
         var destination = new TextBox { Width = 220, Height = 34 };
         panel.AddChild(destination);
 
-        AddButton("Join Online", () => session.JoinOnline(destination.Text));
-        AddButton("Join LAN", () => session.JoinLan(destination.Text));
+        var join = AddButton("Join LAN", () =>
+        {
+            if (online)
+                session.JoinOnline(destination.Text);
+            else
+                session.JoinLan(destination.Text);
+        });
+        var switchMode = AddButton("Switch to Online", null);
+        switchMode.Click += (_, _) =>
+        {
+            session.Stop();
+            online = !online;
+            string mode = online ? "Online" : "LAN";
+            title.Text = $"{mode} Co-op";
+            host.Text = $"Host {mode}";
+            join.Text = $"Join {mode}";
+            codeLabel.Text = $"Six-character {mode} lobby code";
+            switchMode.Text = online ? "Switch to LAN" : "Switch to Online";
+            destination.Text = string.Empty;
+        };
         AddButton("Back", onBack);
 
         status = new Label { Text = string.Empty };
@@ -91,11 +116,12 @@ internal static class GumUIBuilder
 
         return panel;
 
-        void AddButton(string text, Action onClick)
+        Button AddButton(string text, Action onClick)
         {
             var button = new Button { Text = text, Width = 220, Height = 40 };
-            button.Click += (_, _) => onClick();
+            button.Click += (_, _) => onClick?.Invoke();
             panel.AddChild(button);
+            return button;
         }
     }
 

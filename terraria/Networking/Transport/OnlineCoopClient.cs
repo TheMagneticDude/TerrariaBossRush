@@ -35,8 +35,8 @@ internal static class OnlineCoopClient
             {
                 throw new OnlineCoopException(socket.HttpStatusCode switch
                 {
-                    HttpStatusCode.UpgradeRequired => "This game version is incompatible with the relay.",
-                    HttpStatusCode.Unauthorized => "The relay requires a valid playtest key.",
+                    HttpStatusCode.UpgradeRequired => "Online Co-op requires a game build compatible with the online relay.",
+                    HttpStatusCode.Unauthorized => "Online Co-op requires a valid playtest key for this relay.",
                     HttpStatusCode.TooManyRequests => "The online relay is busy. Try again shortly.",
                     _ => "Could not reach the online relay."
                 });

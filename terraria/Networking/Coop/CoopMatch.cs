@@ -93,7 +93,7 @@ internal sealed class CoopMatch
                 if (count == _consumedPresses[i])
                     continue;
 
-                _consumedPresses[i] = count;
+                _consumedPresses[i] = unchecked((byte)(_consumedPresses[i] + 1));
                 if (CoopInput.Actions[i] == KeyAction.Reset)
                     restart = true;
                 else
@@ -103,6 +103,7 @@ internal sealed class CoopMatch
         else
         {
             controls = controls with { Left = false, Right = false, Jump = false };
+            Array.Copy(_guestControls.Presses, _consumedPresses, _consumedPresses.Length);
         }
         _guestInput.SetNetworkInput(controls, edges);
 

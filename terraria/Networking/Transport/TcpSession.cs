@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -7,8 +8,15 @@ using System.Threading.Tasks;
 
 namespace terraria.Networking;
 
+internal sealed class LanConnectionException(string message) : IOException(message);
+
 internal static class TcpSession
 {
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan CandidateTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(8);
+    private const string VersionMismatch = "LAN game versions differ. Update both players to the same build.";
+
     public static async Task HostAsync(Action onConnected, int port, int discoveryPort,
         ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode)
     {
@@ -18,45 +26,41 @@ internal static class TcpSession
         try
         {
             listener.Start();
+            using TcpClient guest = await AcceptGuestAsync(listener, exchange, lobbyCode, discoveryPort,
+                cancellationToken).ConfigureAwait(false);
+            listener.Stop();
 
-            using TcpClient guest = await AcceptGuestAsync(listener, lobbyCode, discoveryPort, cancellationToken)
-                .ConfigureAwait(false);
-            guest.NoDelay = true;
             using NetworkStream stream = guest.GetStream();
             using var reader = new StreamReader(stream, leaveOpen: true);
             using var writer = new StreamWriter(stream, leaveOpen: true);
-
-            var (hello, welcome) = GetHandshake(exchange);
-            var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            if (message is null)
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
             {
-                Console.WriteLine("The client disconnected before sending a message.");
-                return;
-            }
+                deadline.CancelAfter(HandshakeTimeout);
+                await WriteLineAsync(writer, "welcome", deadline.Token).ConfigureAwait(false);
+                onConnected();
 
-            if (message != hello)
-                throw new IOException("The guest is using an incompatible game version.");
-
-            Console.WriteLine($"Client sent: {message}");
-            await writer.WriteLineAsync(welcome.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-            onConnected();
-
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is string request)
-            {
-                if (request == "ping")
+                while (true)
                 {
-                    Console.WriteLine("Client sent: ping");
-                    await writer.WriteLineAsync("pong".AsMemory(), cancellationToken).ConfigureAwait(false);
-                    await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                    continue;
+                    deadline.CancelAfter(IdleTimeout);
+                    string request = await reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
+                    if (request == null)
+                        break;
+                    if (request == "ping")
+                    {
+                        await WriteLineAsync(writer, RaceSnapshotExchange.ClockTicks.ToString(
+                            CultureInfo.InvariantCulture), deadline.Token).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    exchange.Receive(request);
+                    await exchange.WriteLocalAsync(writer, deadline.Token).ConfigureAwait(false);
                 }
-
-                exchange.Receive(request);
-                await exchange.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
             }
-
-            Console.WriteLine("Guest disconnected.");
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("The LAN guest stopped responding.");
+            }
         }
         finally
         {
@@ -65,71 +69,82 @@ internal static class TcpSession
     }
 
     public static async Task JoinAsync(Action onConnected, string hostAddress, int port,
-        ISnapshotExchange exchange, CancellationToken cancellationToken)
+        ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode)
     {
         using var client = new TcpClient { NoDelay = true };
-        await client.ConnectAsync(hostAddress, port, cancellationToken).ConfigureAwait(false);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(HandshakeTimeout);
 
-        using NetworkStream stream = client.GetStream();
-        using var reader = new StreamReader(stream, leaveOpen: true);
-        using var writer = new StreamWriter(stream, leaveOpen: true);
-
-        var (hello, welcome) = GetHandshake(exchange);
-        await writer.WriteLineAsync(hello.AsMemory(), cancellationToken).ConfigureAwait(false);
-        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-
-        var reply = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-        if (reply is null)
+        try
         {
-            throw new IOException("The host disconnected before replying.");
-        }
+            await client.ConnectAsync(hostAddress, port, deadline.Token).ConfigureAwait(false);
+            using NetworkStream stream = client.GetStream();
+            using var reader = new StreamReader(stream, leaveOpen: true);
+            using var writer = new StreamWriter(stream, leaveOpen: true);
 
-        if (reply != welcome)
-        {
-            throw new IOException("The host sent an unexpected reply.");
-        }
+            await WriteLineAsync(writer, Hello(exchange) + lobbyCode, deadline.Token).ConfigureAwait(false);
+            string reply = await reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
+            if (reply == "wrong-code")
+                throw new LanConnectionException("The LAN lobby code changed. Check the host's current code.");
+            if (reply == "wrong-version" || reply == null)
+                throw new LanConnectionException(VersionMismatch);
+            if (reply != "welcome")
+                throw new LanConnectionException("The LAN host sent an unexpected reply.");
 
-        Console.WriteLine($"Server replied: {reply}");
-        onConnected();
-
-        await writer.WriteLineAsync("ping".AsMemory(), cancellationToken).ConfigureAwait(false);
-        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-
-        var pong = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-        if (pong != "pong")
-        {
-            throw new IOException("The host did not reply with pong.");
-        }
-
-        Console.WriteLine("Server replied: pong");
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
-        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
-        {
-            await exchange.WriteLocalAsync(writer, cancellationToken).ConfigureAwait(false);
-            var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            if (message is null)
+            if (exchange is RaceSnapshotExchange race)
             {
-                break;
+                long sent = RaceSnapshotExchange.ClockTicks;
+                await WriteLineAsync(writer, "ping", deadline.Token).ConfigureAwait(false);
+                string pong = await reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
+                long received = RaceSnapshotExchange.ClockTicks;
+                if (!long.TryParse(pong, CultureInfo.InvariantCulture, out long hostClock) || hostClock < 0)
+                    throw new LanConnectionException("Could not synchronize the LAN race clock.");
+                race.SetHostClockOffset(hostClock - (sent + (received - sent) / 2));
             }
 
-            exchange.Receive(message);
+            onConnected();
+            deadline.CancelAfter(IdleTimeout);
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
+            while (await timer.WaitForNextTickAsync(deadline.Token).ConfigureAwait(false))
+            {
+                deadline.CancelAfter(IdleTimeout);
+                await exchange.WriteLocalAsync(writer, deadline.Token).ConfigureAwait(false);
+                var message = await reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
+                if (message == null)
+                    break;
+                exchange.Receive(message);
+            }
         }
-
-        Console.WriteLine("Host disconnected.");
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("The LAN host stopped responding.");
+        }
     }
 
-    private static (string Hello, string Welcome) GetHandshake(ISnapshotExchange exchange) =>
-        exchange is CoopExchange ? ("coop-v2", "welcome-coop-v2") : ("race-v2", "welcome-race-v2");
+    private static string Hello(ISnapshotExchange exchange) =>
+        exchange is CoopExchange ? "coop-v3 " : "race-v3 ";
 
-    private static async Task<TcpClient> AcceptGuestAsync(
-        TcpListener listener, string lobbyCode, int discoveryPort, CancellationToken cancellationToken)
+    private static async Task WriteLineAsync(StreamWriter writer, string message, CancellationToken token)
+    {
+        await writer.WriteLineAsync(message.AsMemory(), token).ConfigureAwait(false);
+        await writer.FlushAsync(token).ConfigureAwait(false);
+    }
+
+    private static async Task<TcpClient> AcceptGuestAsync(TcpListener listener, ISnapshotExchange exchange,
+        string lobbyCode, int discoveryPort, CancellationToken cancellationToken)
     {
         using var discovery = new UdpClient(discoveryPort);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task advertise = LanLobby.AdvertiseAsync(discovery, lobbyCode, waiting.Token);
+        Task<TcpClient> accept = AcceptMatchingGuestAsync(listener, Hello(exchange), lobbyCode, waiting.Token);
+        TcpClient guest = null;
         try
         {
-            return await listener.AcceptTcpClientAsync(waiting.Token).ConfigureAwait(false);
+            Task completed = await Task.WhenAny(accept, advertise).ConfigureAwait(false);
+            await completed.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            guest = await accept.ConfigureAwait(false);
+            return guest;
         }
         finally
         {
@@ -141,9 +156,66 @@ internal static class TcpSession
             catch (OperationCanceledException) when (waiting.IsCancellationRequested)
             {
             }
-            catch (SocketException exception)
+            catch
             {
-                Console.WriteLine($"LAN discovery: {exception.Message}");
+                guest?.Dispose();
+                throw;
+            }
+            finally
+            {
+                // If discovery failed, observe and clean up the competing accept.
+                if (guest == null)
+                {
+                    try
+                    {
+                        (await accept.ConfigureAwait(false)).Dispose();
+                    }
+                    catch (OperationCanceledException) when (waiting.IsCancellationRequested)
+                    {
+                    }
+                }
+            }
+        }
+    }
+
+    private static async Task<TcpClient> AcceptMatchingGuestAsync(TcpListener listener, string hello,
+        string lobbyCode, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            TcpClient guest = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            bool accepted = false;
+            try
+            {
+                guest.NoDelay = true;
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(CandidateTimeout);
+                NetworkStream stream = guest.GetStream();
+                using var reader = new StreamReader(stream, leaveOpen: true);
+                string request = await reader.ReadLineAsync(deadline.Token).ConfigureAwait(false);
+                if (request == hello + lobbyCode)
+                {
+                    accepted = true;
+                    return guest;
+                }
+                if (request != null)
+                {
+                    using var writer = new StreamWriter(stream, leaveOpen: true);
+                    await WriteLineAsync(writer, request.StartsWith(hello, StringComparison.Ordinal)
+                        ? "wrong-code" : "wrong-version", deadline.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (IOException)
+            {
+                // Keep the lobby open when a candidate disconnects during the handshake.
+            }
+            finally
+            {
+                if (!accepted)
+                    guest.Dispose();
             }
         }
     }
