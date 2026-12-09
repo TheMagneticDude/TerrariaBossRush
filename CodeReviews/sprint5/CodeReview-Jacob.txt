@@ -1,0 +1,28 @@
+Code Quality and Readability Review
+
+Author of the code review: Jacob Su
+Date of the code review: 12/09/26
+Sprint number: 5
+Name of the .cs file being reviewed: Potion.cs
+File location: terraria/Items/Potion.cs
+Author of the .cs file being reviewed: Anna Mansur
+Number of minutes taken to complete the review: 30
+
+Specific comments on code quality:
+    Overall the code quality is very good. Potion.cs provides a shared base class for the health, mana, recall, and swiftness
+    potions, and moving the cooldown, display timing, and drawing logic into this class
+    removes repeated code from the individual potion classes. This also makes it easier
+    to fix common behavior in one place and keep the different potions consistent.
+
+A hypothetical change to make to the game related to the file being reviewed
+and how the current implementation could or could not easily support that change:
+    We could add a restoration potion that restores both health and mana and a new
+    class could inherit from Potion, provide its name and cooldown duration, and
+    override ApplyEffect to call the player's Heal and RestoreMana methods. It
+    could return false when both resources are already full.
+
+Specific comments on code readability:
+    Method names such as Use, Update, Draw, and DrawIcon make the responsibilities
+    easy to follow. Keeping _displayTimer and _cooldownTimer separate also makes
+    it clear that showing the potion and waiting to use it again are different
+    parts of its behavior. The early returns in Use keep the conditions readable.
