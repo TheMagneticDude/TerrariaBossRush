@@ -37,6 +37,30 @@
 /processorParam:TextureFormat=Color
 /build:Background/Forestbackground.png
 
+#begin Background/honeycomb.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Background/honeycomb.png
+
+#begin Background/mushroom.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Background/mushroom.png
+
 #begin Blocks/blocks.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -196,17 +220,11 @@
 #begin Rooms/bee_room.csv
 /copy:Rooms/bee_room.csv
 
-#begin Rooms/BeeRoom.csv
-/copy:Rooms/BeeRoom.csv
-
 #begin Rooms/cthulhu_room.csv
 /copy:Rooms/cthulhu_room.csv
 
-#begin Rooms/CthulhuRoom.csv
-/copy:Rooms/CthulhuRoom.csv
-
-#begin Rooms/SlimeRoom.csv
-/copy:Rooms/SlimeRoom.csv
+#begin Rooms/slime_room.csv
+/copy:Rooms/slime_room.csv
 
 #begin SFX/whip-get-back-to-work.mp3
 /importer:Mp3Importer

@@ -35,7 +35,7 @@ public class RoomManager
  
     private readonly string[] _roomFiles =
     {
-        "SlimeRoom.csv",
+        "slime_room.csv",
         "cthulhu_room.csv",
         "bee_room.csv"
     };
@@ -50,6 +50,7 @@ public class RoomManager
     private int _currRoom;
 
     internal int CurrentStage => _currRoom + 1;
+    internal int BackgroundId => _roomBackgrounds[_currRoom];
     internal int Revision { get; private set; }
     internal void LoadStage(int stage)
     {

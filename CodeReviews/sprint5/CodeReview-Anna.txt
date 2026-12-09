@@ -1,0 +1,43 @@
+Code Quality Review
+
+Author of the code review: Anna Mansur
+Date of the code review: 12/08/26
+Sprint number: 5
+Name of the .cs files being reviewed: PassiveAbilities.cs
+Author of the .cs files being reviewed: Nathan Cheng
+Number of minutes taken to complete the review: 15
+Specific comments on code quality: 
+
+This file is for the eye of cthulhu's projectile barrier. The cohesion for this class is high
+and all of the methods relate to managing passive abilities, in this case an effect on projectiles. 
+The class is broken into multiple small methods that make the code easier to understand. I like the
+use of HashSet for the projectiles so the same projectile doesn't get tracked multiple times. One
+possible improvement could be moving the constants to one of the files with the rest of our constants
+so it is easier to change the values if needed but also it's not that important.
+ 
+
+A hypothetical change to make to the game related to file being reviewed 
+and how the current implementation could or could not easily support that change:
+
+If we wanted to add a passive ability for a different boss besides the eye it would be really simple
+to do. You would just have to add another method for that specific ability and then call it from 
+the update method just like the eye does. 
+
+Code Readability Review
+
+Author of the code review: Anna Mansur
+Date of the code review: 12/08/26
+Sprint number: 5
+Name of the .cs file being reviewed: PassiveAbilities.cs
+Author of the .cs file being reviewed: Nathan Cheng
+Number of minutes taken to complete the review: 5
+Specific comments on what is readable and what is not: 
+
+Overall the file is readable and easy to understand. The variables and methods names are descriptive
+so it is easy to understand what they are for. Even though we generally avoid comments, the comments
+in these methods are helpful considering the complexity of what this class does.
+
+    
+   
+ 
+
