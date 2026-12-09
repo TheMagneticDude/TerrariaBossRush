@@ -220,28 +220,12 @@ public class GumUIManager
 
     internal void SetRaceHud(string text)
     {
-        _raceHud.IsVisible = !string.IsNullOrEmpty(text) &&
+        bool visible = !string.IsNullOrEmpty(text) &&
             CurrentScene is UIScene.Playing or UIScene.EscapeMenu or UIScene.OptionsMenu;
-        if (_raceHud.IsVisible)
+        if (_raceHud.IsVisible != visible)
+            _raceHud.IsVisible = visible;
+        if (visible && _raceHud.Text != text)
             _raceHud.Text = text;
-        var panel = GumUIBuilder.CreateCenteredColumnPanel();
-
-        var title = new Label { Text =  AppName};
-        panel.AddChild(title);
-
-        var startBtn = new Button { Text = "Start", Width = 220, Height = 40 };
-        startBtn.Click += (_, _) => {ChangeScene(UIScene.Playing); GameStarted = true;};
-        panel.AddChild(startBtn);
-
-        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
-        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
-        panel.AddChild(optionsBtn);
-
-#if DEBUG
-        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
-        editorBtn.Click += (_, _) => ChangeScene(UIScene.HitboxEditor);
-        panel.AddChild(editorBtn);
-#endif
     }
 
 
