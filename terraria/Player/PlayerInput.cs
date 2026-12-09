@@ -34,13 +34,15 @@ public enum KeyAction
     TriggerDebug,
     ShowHitboxes,
     hotbarScrollRight,
-    hotbarScrollLeft
+    hotbarScrollLeft,
+    ToggleInventory
 }
 
 
 public class PlayerInput
 {
     public Dictionary<KeyAction, MultiBind> KeyBinds { get; private set; }
+    public bool BlockItemInput { get; set; }
     InputManager Inputs {get;set;}
 
     private (bool Left, bool Right, bool Jump)? _movementOverride;
@@ -85,6 +87,7 @@ public class PlayerInput
             { KeyAction.UseItem, new MultiBind(new TriggerKey(MouseButton.Left)) },
             { KeyAction.TakeDamage, new MultiBind(new TriggerKey(Keys.E)) },
             { KeyAction.Menu,      new MultiBind(new TriggerKey(Keys.Escape)) },
+            { KeyAction.ToggleInventory, new MultiBind(new TriggerKey(Keys.I)) },
             { KeyAction.Reset,     new MultiBind(new TriggerKey(Keys.R)) },
             { KeyAction.TriggerDebug, new MultiBind(new TriggerKey(Keys.F3))},
             { KeyAction.ShowHitboxes, new MultiBind(new TriggerKey(Keys.B))},
@@ -130,6 +133,11 @@ public class PlayerInput
 
     public bool IsNewPress(KeyAction action)
     {
+        if (BlockItemInput && (action == KeyAction.Attack || action == KeyAction.UseItem))
+        {
+            return false;
+        }
+
         if (GameplayMuted)
             return false;
 

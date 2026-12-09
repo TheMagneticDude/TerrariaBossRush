@@ -4,6 +4,8 @@ using terraria.Hotbar;
 using terraria.Items;
 using terraria.Projectiles;
 using terraria.Weapons;
+using System;
+using PlayerInventory = terraria.Inventory.Inventory;
 
 namespace terraria.Players;
 
@@ -27,7 +29,17 @@ internal static class PlayerFactory
             new WeaponHotbarEntry("Whip", WeaponFactory.Instance.CreateWhip(), false),
         ];
 
-        PlayerHotbar hotbar = new PlayerHotbar(hotbarEntries);
+        PlayerInventory inventory = new PlayerInventory(30);
+
+        foreach (IHotbarEntry entry in hotbarEntries)
+        {
+            if (!inventory.TryAdd(entry))
+            {
+                throw new InvalidOperationException("Could not add a starting item to the inventory.");
+            }
+        }
+        PlayerHotbar hotbar = new PlayerHotbar(inventory);
+
         return new Player(playerAtlas, hotbar, input);
     }
 

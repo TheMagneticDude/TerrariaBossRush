@@ -237,14 +237,13 @@ public class Player : IPlayer
             Velocity = Vector2.Zero;
             return;
         }
+        _hotbar.Update(gameTime, this);
 
         HandleHotbarInput();
         HandleToggleDebugInput();
 
         UpdateColliders();
         UpdateWeapon(gameTime);
-
-        _hotbar.Update(gameTime, this);
 
         ApplyBlockContactEffect();
 

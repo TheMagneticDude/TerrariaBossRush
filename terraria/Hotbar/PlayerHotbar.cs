@@ -2,44 +2,47 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using terraria.Players;
+using PlayerInventory = terraria.Inventory.Inventory;
 
 namespace terraria.Hotbar;
 
 public class PlayerHotbar
 {
-    private IHotbarEntry[] _slots;
+    private readonly PlayerInventory _inventory;
+    private IHotbarEntry _lastSelectedEntry;
 
-    public int Count
-    {
-        get { return _slots.Length; }
-    }
+    public PlayerInventory Inventory => _inventory;
+
+    public int Count => Math.Min(10, _inventory.Count);
 
     public int SelectedSlot { get; private set; }
 
     public IHotbarEntry SelectedEntry
     {
-        get { return _slots[SelectedSlot]; }
+        get { return _inventory.GetEntry(SelectedSlot); }
     }
 
-    public PlayerHotbar(IHotbarEntry[] slots)
+    public PlayerHotbar(PlayerInventory inventory)
     {
-        if (slots == null || slots.Length == 0)
-        {
-            throw new ArgumentException("A hotbar needs at least one slot.", nameof(slots));
-        }
+        ArgumentNullException.ThrowIfNull(inventory);
 
-        _slots = new IHotbarEntry[slots.Length];
-        Array.Copy(slots, _slots, slots.Length);
+        _inventory = inventory;
         SelectedSlot = 0;
     }
 
     public IHotbarEntry GetEntry(int slot)
     {
-        return _slots[slot];
+        if (slot < 0 || slot >= Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        }
+
+        return _inventory.GetEntry(slot);
     }
 
     public void UseSelected(IPlayer player)
     {
+        RefreshSelectedEntry(player);
         SelectedEntry.Use(player);
     }
 
@@ -47,30 +50,44 @@ public class PlayerHotbar
     {
         if (slot < 0)
         {
-            slot = _slots.Length - 1;
+            slot = Count - 1;
         }
-        if(slot >= _slots.Length)
+        else if (slot >= Count)
         {
             slot = 0;
         }
 
         SelectedSlot = slot;
-        _slots[slot].Select(player);
+        RefreshSelectedEntry(player);
     }
 
+    private void RefreshSelectedEntry(IPlayer player)
+    {
+        IHotbarEntry entry = SelectedEntry;
+
+        if (!ReferenceEquals(entry, _lastSelectedEntry))
+        {
+            entry.Select(player);
+            _lastSelectedEntry = entry;
+        }
+    }
 
     public void Update(GameTime gameTime, IPlayer player)
     {
-        foreach (IHotbarEntry entry in _slots)
+        RefreshSelectedEntry(player);
+
+        for (int i = 0; i < _inventory.Count; i++)
         {
+            IHotbarEntry entry = _inventory.GetEntry(i);
             entry.Update(gameTime, player);
         }
     }
 
     public void Draw(SpriteBatch spriteBatch, IPlayer player)
     {
-        foreach (IHotbarEntry entry in _slots)
+        for (int i = 0; i < _inventory.Count; i++)
         {
+            IHotbarEntry entry = _inventory.GetEntry(i);
             entry.Draw(spriteBatch, player);
         }
     }

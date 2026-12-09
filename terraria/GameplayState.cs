@@ -10,6 +10,7 @@ using MonoGameLibrary.Input;
 using terraria.Blocks;
 using terraria.Combat;
 using terraria.Bosses;
+using terraria.Inventory;
 using terraria.Items;
 using terraria.Music;
 using terraria.Networking;
@@ -61,6 +62,7 @@ internal sealed class GameplayState : IDisposable
 
     private UIManager _uiManager;
     private GumUIManager _gumUIManager;
+    private InventoryUI _inventoryUI;
 #if DEBUG
     private GraphicsDevice _graphicsDevice;
     private HitboxEditor _hitboxEditor;
@@ -106,6 +108,7 @@ internal sealed class GameplayState : IDisposable
 
         _gumUIManager = new GumUIManager(game, _p1Input, onExitGame, _multiplayerSession, ResetCompletedRush);
         _gumUIManager.Initialize();
+        _inventoryUI = new InventoryUI(_player1.Hotbar.Inventory);
     }
 
     private void ResetCompletedRush()
@@ -175,7 +178,25 @@ internal sealed class GameplayState : IDisposable
         _inputManager.Update(gameTime);
         _p1Input.Update(gameTime);
 
-        _gumUIManager.Update(gameTime,_inputManager);
+        bool inventoryWasOpen = _inventoryUI.IsOpen;
+
+        _gumUIManager.Update(gameTime, _inputManager);
+
+        bool canOpenInventory = _gumUIManager.CurrentScene == UIScene.Playing && _coopWorld == null && _raceWorld == null && !_multiplayerSession.Role.HasValue && !_player1.IsDead;
+
+        if (canOpenInventory)
+        {
+            if (_p1Input.IsNewPress(KeyAction.ToggleInventory))
+            {
+                _inventoryUI.Toggle();
+            }
+        }
+        else if (_inventoryUI.IsOpen)
+        {
+            _inventoryUI.SetVisible(false);
+        }
+
+        _p1Input.BlockItemInput = inventoryWasOpen || _inventoryUI.IsOpen;
 
         UpdateCoopSession();
         UpdateRace(gameTime);
@@ -476,6 +497,11 @@ internal sealed class GameplayState : IDisposable
 
     public void Dispose()
     {
+        if (_inventoryUI != null)
+        {
+            _inventoryUI.Dispose();
+        }
+
         _multiplayerSession.Dispose();
         if (_roomManager != null && _combatManager != null)
         {
