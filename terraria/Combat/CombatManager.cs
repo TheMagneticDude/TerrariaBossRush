@@ -13,9 +13,26 @@ namespace terraria.Combat;
 public sealed class CombatManager
 {
     private readonly ProjectileManager _projectiles;
-    private readonly HashSet<IBoss> _swingHits = new HashSet<IBoss>();
-    private IWeapon _currentWeapon;
-    private int _currentAttackId;
+    private readonly Swing _firstSwing = new();
+    private readonly Swing _secondSwing = new();
+
+    private sealed class Swing
+    {
+        public readonly HashSet<IBoss> Hits = new();
+        private IWeapon _weapon;
+        private int _attackId;
+
+        public void Track(IWeapon weapon)
+        {
+            int attackId = weapon?.AttackId ?? 0;
+            if (weapon == _weapon && attackId == _attackId)
+                return;
+
+            Hits.Clear();
+            _weapon = weapon;
+            _attackId = attackId;
+        }
+    }
 
     private readonly PassiveAbilities _passiveAbilities = new();
     private readonly ActiveAbilities _activeAbilities;
@@ -27,7 +44,10 @@ public sealed class CombatManager
     }
 
     public void Update(GameTime gameTime, IPlayer player, IReadOnlyList<IBoss> bosses,
-        IReadOnlyList<CollisionSurface> worldMesh)
+        IReadOnlyList<CollisionSurface> worldMesh) => Update(gameTime, player, bosses, worldMesh, null);
+
+    internal void Update(GameTime gameTime, IPlayer player, IReadOnlyList<IBoss> bosses,
+        IReadOnlyList<CollisionSurface> worldMesh, IPlayer partner)
     {
         ArgumentNullException.ThrowIfNull(gameTime);
         ArgumentNullException.ThrowIfNull(player);
@@ -38,27 +58,17 @@ public sealed class CombatManager
         _passiveAbilities.Update(gameTime, player, bosses, _projectiles.Projectiles);
 
         _projectiles.Update(gameTime);
-        TrackAttack(player.EquippedWeapon);
-        CheckPlayerCollisions(player, bosses);
-        CheckProjectileCollisions(player, bosses, worldMesh);
+        CheckPlayerCollisions(player, bosses, _firstSwing);
+        if (partner != null)
+            CheckPlayerCollisions(partner, bosses, _secondSwing);
+
+        CheckProjectileCollisions(player, partner, bosses, worldMesh);
         _projectiles.RemoveInactive();
     }
 
-    private void TrackAttack(IWeapon weapon)
+    private static void CheckPlayerCollisions(IPlayer player, IReadOnlyList<IBoss> bosses, Swing swing)
     {
-        int attackId = weapon?.AttackId ?? 0;
-        if (weapon == _currentWeapon && attackId == _currentAttackId)
-        {
-            return;
-        }
-
-        _swingHits.Clear();
-        _currentWeapon = weapon;
-        _currentAttackId = attackId;
-    }
-
-    private void CheckPlayerCollisions(IPlayer player, IReadOnlyList<IBoss> bosses)
-    {
+        swing.Track(player.EquippedWeapon);
         if (player.IsDead)
         {
             return;
@@ -71,7 +81,7 @@ public sealed class CombatManager
                 continue;
             }
 
-            CheckMeleeHit(player.EquippedWeapon, boss);
+            CheckMeleeHit(player.EquippedWeapon, boss, swing);
             if (!boss.Health.IsDead && !player.IsDead && BossTouchesPlayer(boss, player.Hitbox))
             {
                 player.TakeDamage(boss.ContactDamage);
@@ -84,23 +94,23 @@ public sealed class CombatManager
         }
     }
 
-    private void CheckMeleeHit(IWeapon weapon, IBoss boss)
+    private static void CheckMeleeHit(IWeapon weapon, IBoss boss, Swing swing)
     {
         if (weapon == null || !weapon.IsAttacking || weapon.Hitbox == null)
         {
             return;
         }
 
-        if (_swingHits.Contains(boss) || !HitsBoss(weapon.Hitbox, boss))
+        if (swing.Hits.Contains(boss) || !HitsBoss(weapon.Hitbox, boss))
         {
             return;
         }
 
-        _swingHits.Add(boss);
+        swing.Hits.Add(boss);
         boss.Health.ReceiveHit(weapon.AttackData);
     }
 
-    private void CheckProjectileCollisions(IPlayer player, IReadOnlyList<IBoss> bosses,
+    private void CheckProjectileCollisions(IPlayer player, IPlayer partner, IReadOnlyList<IBoss> bosses,
         IReadOnlyList<CollisionSurface> worldMesh)
     {
         foreach (IProjectile projectile in _projectiles.Projectiles)
@@ -119,6 +129,8 @@ public sealed class CombatManager
             if (projectile.Team == CombatTeam.Enemy)
             {
                 CheckProjectilePlayerHit(projectile, player);
+                if (projectile.IsActive && partner != null)
+                    CheckProjectilePlayerHit(projectile, partner);
             }
             else if (projectile.Team == CombatTeam.Player)
             {
@@ -190,8 +202,7 @@ public sealed class CombatManager
         _passiveAbilities.Clear();
         _activeAbilities.Clear();
         _projectiles.Clear();
-        _swingHits.Clear();
-        _currentWeapon = null;
-        _currentAttackId = 0;
+        _firstSwing.Track(null);
+        _secondSwing.Track(null);
     }
 }

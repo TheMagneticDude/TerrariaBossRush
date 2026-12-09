@@ -1,3 +1,4 @@
+using terraria.Networking;
 using System;
 
 using Microsoft.Xna.Framework;
@@ -222,8 +223,7 @@ public class Player : IPlayer
         HandleHealthInput();
         if (Input.IsNewPress(KeyAction.Reset))
         {
-            _health.Reset();
-            _mana.Reset();
+            ResetVitals();
         }
 
         if (Input.IsNewPress(KeyAction.TakeDamage))
@@ -253,6 +253,12 @@ public class Player : IPlayer
         UpdateColliders();
 
         UpdateAnimation(gameTime);
+    }
+
+    internal void ResetVitals()
+    {
+        _health.Reset();
+        _mana.Reset();
     }
 
     private void HandleHealthInput()
@@ -359,7 +365,53 @@ public class Player : IPlayer
         _hotbar.Draw(spriteBatch, this);
     }
 
-    internal void SetAnimation(string name) => Sprite = _atlas.CreateAnimatedSprite(name);
+    internal CoopPlayerPose CaptureCoopPose()
+    {
+        var weapon = _equippedWeapon as Weapon;
+        Vector2 aim = weapon?.AimDirection ?? Vector2.Zero;
+        return new(Position.X, Position.Y, Enum.Parse<PlayerState>(AnimationName), FacingRight, CurrentHealth,
+            CurrentMana, Hotbar.SelectedSlot, _health.IsHitFlashing, weapon?.IsAttacking ?? false,
+            weapon?.AttackTimer ?? 0f, weapon?.Rotation ?? 0f, aim.X, aim.Y);
+    }
+
+    internal void ApplyCoopPose(CoopPlayerPose pose)
+    {
+        if (!Enum.IsDefined(pose.Animation) || pose.Slot < 0 || pose.Slot >= Hotbar.Count)
+            return;
+
+        ApplyRemotePose(new Vector2(pose.X, pose.Y), pose.Animation.ToString(), pose.Right);
+        _health.ApplyReplica(pose.Health, pose.HitFlash);
+        _mana.ApplyReplica(pose.Mana);
+        if (Hotbar.SelectedSlot != pose.Slot)
+            Hotbar.SelectSlot(pose.Slot, this);
+
+        if (_equippedWeapon is Weapon weapon)
+        {
+            weapon.ApplyReplica(pose.Attacking, pose.AttackTime, pose.Rotation, new Vector2(pose.AimX, pose.AimY));
+            weapon.UpdateHitbox(Position, FacingRight);
+        }
+    }
+
+    internal string AnimationName { get; private set; }
+
+    internal void SetAnimation(string name)
+    {
+        AnimationName = name;
+        Sprite = _atlas.CreateAnimatedSprite(name);
+    }
+
+    internal void ApplyRemotePose(Vector2 position, string animationName, bool facingRight)
+    {
+        Position = position;
+        UpdateColliders();
+        _facingRight = facingRight;
+        if (AnimationName != animationName)
+        {
+            SetAnimation(animationName);
+        }
+    }
+
+    internal void AdvanceRemoteAnimation(GameTime gameTime) => Sprite.Update(gameTime);
 
     internal void ChangeState(PlayerState state) => _stateMachine.ChangeState(state);
 }

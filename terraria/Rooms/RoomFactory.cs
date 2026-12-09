@@ -5,6 +5,8 @@ using Microsoft.Xna.Framework;
 using MonoGameLibrary.Graphics;
 using terraria.Blocks;
 using terraria.Bosses;
+using terraria.Entity;
+using terraria.Projectiles;
 using static terraria.Constants;
 
 
@@ -12,6 +14,16 @@ namespace terraria.Rooms;
 
 public class RoomFactory
 {
+    private readonly IEntity _bossTarget;
+    private readonly ProjectileManager _bossProjectiles;
+
+    public RoomFactory() { }
+
+    internal RoomFactory(IEntity bossTarget, ProjectileManager bossProjectiles)
+    {
+        _bossTarget = bossTarget;
+        _bossProjectiles = bossProjectiles;
+    }
 
     public List<RoomObjectData> LoadRoom(string fileName)
     {
@@ -120,26 +132,17 @@ public class RoomFactory
         return new Block(sprite, location);
     }
 
-     private IBoss CreateBoss(string objectName, Vector2 location)
+    private IBoss CreateBoss(string objectName, Vector2 location)
     {
-        IBoss boss;
-
-        if (objectName == "QueenBee")
+        var factory = BossFactory.Instance;
+        var target = _bossTarget ?? factory.TargetPlayer;
+        IBoss boss = objectName switch
         {
-            boss = BossFactory.Instance.CreateQueenBee();
-        }
-        else if (objectName == "Cthulhu")
-        {
-            boss = BossFactory.Instance.CreateCthulhu();
-        }
-        else if (objectName == "Slime")
-        {
-            boss = BossFactory.Instance.CreateSlime();
-        }
-        else
-        {
-            throw new Exception("Unknown boss: " + objectName);
-        }
+            "QueenBee" => factory.CreateQueenBee(target, _bossProjectiles ?? factory.Projectiles),
+            "Cthulhu" => factory.CreateCthulhu(target),
+            "Slime" => factory.CreateSlime(target),
+            _ => throw new Exception("Unknown boss: " + objectName)
+        };
 
         boss.Position = location;
 

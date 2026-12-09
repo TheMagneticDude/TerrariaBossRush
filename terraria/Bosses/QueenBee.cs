@@ -1,3 +1,4 @@
+using terraria.Networking;
 using terraria.Collision;
 using terraria.Combat;
 using terraria.UI;
@@ -99,8 +100,27 @@ public class QueenBee : IBoss, IAuthoredCombatHitbox
         _projectiles.AddProjectile(ProjectileFactory.Instance.CreateStinger(spawnPosition, direction * stingerSpeed));
     }
 
+    private string _animationName = "queen-bee-idle";
+
+    internal CoopBossPose CaptureCoopPose() =>
+        new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
+            _animationName == "queen-bee-attack", _facingRight, 0f);
+
+    internal void ApplyCoopPose(CoopBossPose pose)
+    {
+        Position = new Vector2(pose.X, pose.Y);
+        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        _facingRight = pose.Right;
+        string animation = pose.AltAnimation ? "queen-bee-attack" : "queen-bee-idle";
+        if (_animationName != animation)
+            SetAnimation(animation);
+    }
+
+    internal void AdvanceCoopAnimation(GameTime gameTime) => _sprite.Update(gameTime);
+
     public void SetAnimation(string animationName)
     {
+        _animationName = animationName;
         _sprite.Animation = _atlas.GetAnimation(animationName);
     }
 

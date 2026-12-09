@@ -12,5 +12,5 @@ public sealed class MagicBoltProjectile : Projectile
     {
     }
 
-    public override void Draw(SpriteBatch batch) => DrawSprite(batch, 0.5f);
+    protected override float SpriteScale => 0.5f;
 }

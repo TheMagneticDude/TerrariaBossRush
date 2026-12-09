@@ -6,10 +6,9 @@ using Gum;
 using Gum.Wireframe;
 using MonoGameLibrary.Input;
 using terraria.Players;
+using terraria.Networking;
 using Gum.Forms.Controls;
 
-using static terraria.Constants;
-using Gum.Forms.DefaultVisuals.V3;
 using SharpCompress.Common;
 
 
@@ -18,9 +17,12 @@ namespace terraria.UI;
 public enum UIScene
 {
     StartMenu,
+    CoopMenu,
     Playing,    
     EscapeMenu,  
     OptionsMenu,
+    Victory,
+    VersusLobby,
 #if DEBUG
     HitboxEditor
 #endif
@@ -31,6 +33,7 @@ public class GumUIManager
     private readonly Game _game;
     private readonly PlayerInput _playerInput;
     private readonly Action _onExitGame;
+    private readonly Action _onLeaveVictory;
 
     public UIScene CurrentScene { get; private set; } = UIScene.StartMenu;
     public bool GameStarted {get;set;} = false;
@@ -38,29 +41,71 @@ public class GumUIManager
     private UIScene _previousScene = UIScene.StartMenu;
 
     private FrameworkElement _startMenuRoot;
+    private FrameworkElement _coopMenuRoot;
+    private Label _coopStatus;
+    private VersusLobby _versusLobby;
+    private Label _raceHud;
     private FrameworkElement _escapeMenuRoot;
+    private Label _escapeMenuTitle;
     private FrameworkElement _optionsMenuRoot;
 
     private KeyAction? _actionWaitingForRebind = null;
     private Button _buttonWaitingForRebind = null;
     private readonly Dictionary<KeyAction, Button> _keybindButtons = new();
 
+    private readonly MultiplayerSession _multiplayerSession;
+
     public bool IsGamePaused => CurrentScene != UIScene.Playing;
 
-    public GumUIManager(Game game, PlayerInput playerInput, Action onExitGame)
+    internal GumUIManager(Game game, PlayerInput playerInput, Action onExitGame, MultiplayerSession multiplayerSession,
+        Action onLeaveVictory)
     {
         _game = game;
         _playerInput = playerInput;
         _onExitGame = onExitGame;
+        _multiplayerSession = multiplayerSession;
+        _onLeaveVictory = onLeaveVictory;
     }
 
     public void Initialize()
     {
         GumService.Default.Initialize(_game);
 
-        _startMenuRoot = BuildStartMenu();
-        _escapeMenuRoot = BuildEscapeMenu();
+        _startMenuRoot = GumUIBuilder.BuildStartMenu(
+            onStart: () =>
+            {
+                ChangeScene(UIScene.Playing);
+                GameStarted = true;
+            },
+            onOpenCoop: () => ChangeScene(UIScene.CoopMenu),
+            onOpenVersus: () => ChangeScene(UIScene.VersusLobby),
+            onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
+#if DEBUG
+            onOpenEditor: () => ChangeScene(UIScene.HitboxEditor),
+#endif
+            onQuit: () => _onExitGame?.Invoke());
+        _coopMenuRoot = GumUIBuilder.BuildCoopMenu(_multiplayerSession,
+            onBack: () =>
+            {
+                _multiplayerSession.Stop();
+                ChangeScene(UIScene.StartMenu);
+            },
+            status: out _coopStatus);
+        _escapeMenuRoot = GumUIBuilder.BuildEscapeMenu(
+            onResume: () => ChangeScene(UIScene.Playing),
+            onOpenOptions: () => ChangeScene(UIScene.OptionsMenu),
+            onReturnToMainMenu: () =>
+            {
+                _multiplayerSession.Stop();
+                ChangeScene(UIScene.StartMenu);
+                GameStarted = false;
+            }, out _escapeMenuTitle);
         _optionsMenuRoot = BuildOptionsMenu();
+        _versusLobby = new VersusLobby(_multiplayerSession, () => ChangeScene(UIScene.StartMenu));
+        _raceHud = new Label();
+        _raceHud.AddToRoot();
+        _raceHud.Visual.Anchor(Anchor.Top);
+        _raceHud.Visual.Y = 12;
 
         ChangeScene(UIScene.StartMenu);
     }
@@ -78,68 +123,27 @@ public class GumUIManager
         CurrentScene = newScene;
 
         _startMenuRoot.IsVisible = CurrentScene == UIScene.StartMenu;
+        _coopMenuRoot.IsVisible = CurrentScene == UIScene.CoopMenu;
         _escapeMenuRoot.IsVisible = CurrentScene == UIScene.EscapeMenu;
+        if (_escapeMenuRoot.IsVisible)
+            _escapeMenuTitle.Text = _multiplayerSession.Role.HasValue && _multiplayerSession.Coop != null
+                ? "CO-OP IN PROGRESS" : "PAUSED";
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
+        _versusLobby.SetVisible(CurrentScene == UIScene.VersusLobby);
+        _raceHud.IsVisible = false;
     }
 
-    private FrameworkElement BuildStartMenu()
+    internal void SetRaceHud(string text)
     {
-        var panel = CreateCenteredColumnPanel();
-
-        var title = new Label { Text =  AppName};
-        panel.AddChild(title);
-
-        var startBtn = new Button { Text = "Start", Width = 220, Height = 40 };
-        startBtn.Click += (_, _) => {ChangeScene(UIScene.Playing); GameStarted = true;};
-        panel.AddChild(startBtn);
-
-        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
-        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
-        panel.AddChild(optionsBtn);
-
-#if DEBUG
-        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
-        editorBtn.Click += (_, _) => ChangeScene(UIScene.HitboxEditor);
-        panel.AddChild(editorBtn);
-#endif
-
-        var quitBtn = new Button { Text = "Quit", Width = 220, Height = 40 };
-        quitBtn.Click += (_, _) => _onExitGame?.Invoke();
-        panel.AddChild(quitBtn);
-
-        SetButtonColors(panel, Color.Transparent);
-
-        return panel;
-    }
-
-    private FrameworkElement BuildEscapeMenu()
-    {
-        var panel = CreateCenteredColumnPanel();
-
-        var title = new Label { Text = "PAUSED" };
-        panel.AddChild(title);
-
-        var resumeBtn = new Button { Text = "Resume", Width = 220, Height = 40 };
-        resumeBtn.Click += (_, _) => ChangeScene(UIScene.Playing);
-        panel.AddChild(resumeBtn);
-
-        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
-        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
-        panel.AddChild(optionsBtn);
-
-        var mainMenuBtn = new Button { Text = "Quit to Main Menu", Width = 220, Height = 40 };
-        mainMenuBtn.Click += (_, _) => {ChangeScene(UIScene.StartMenu); GameStarted = false;};
-        panel.AddChild(mainMenuBtn);
-
-        SetButtonColors(panel, Color.DimGray);
-
-
-        return panel;
+        _raceHud.IsVisible = !string.IsNullOrEmpty(text) &&
+            CurrentScene is UIScene.Playing or UIScene.EscapeMenu or UIScene.OptionsMenu;
+        if (_raceHud.IsVisible)
+            _raceHud.Text = text;
     }
 
     private FrameworkElement BuildOptionsMenu()
     {
-        StackPanel panel = CreateCenteredColumnPanel();
+        StackPanel panel = GumUIBuilder.CreateCenteredColumnPanel();
 
         var title = new Label { Text = "KEYBINDINGS (Click to Rebind)" };
         panel.AddChild(title);
@@ -197,19 +201,8 @@ public class GumUIManager
         backBtn.Click += (_, _) => ChangeScene(_previousScene);
         panel.AddChild(backBtn);
 
-        SetButtonColors(panel,Color.DimGray);
+        GumUIBuilder.SetButtonColors(panel,Color.DimGray);
 
-        return panel;
-    }
-
-    private StackPanel CreateCenteredColumnPanel()
-    {
-        StackPanel panel = new StackPanel
-        {
-            Spacing = 12
-        };
-        panel.AddToRoot();
-        panel.Visual.Anchor(Anchor.Center);
         return panel;
     }
 
@@ -235,6 +228,14 @@ public class GumUIManager
     public void Update(GameTime gameTime, InputManager inputManager)
     {
         System.ArgumentNullException.ThrowIfNull(inputManager);
+        if (CurrentScene == UIScene.Victory && inputManager.Keyboard.WasKeyJustPressed(Keys.Enter))
+        {
+            _onLeaveVictory();
+            GameStarted = false;
+            ChangeScene(UIScene.StartMenu);
+            return;
+        }
+
         if (CurrentScene == UIScene.OptionsMenu && _actionWaitingForRebind.HasValue)
         {
             if (TryCaptureNewBinding(inputManager))
@@ -313,24 +314,16 @@ public class GumUIManager
     }
 
 
-    private void SetButtonColors(Panel panel, Color c)
-    {
-        foreach (var child in panel.Visual.Children)
-        {
-            if (child is ButtonVisual buttonVisual)
-            {
-                buttonVisual.BackgroundColor = c;
-                
-                if (buttonVisual.FormsControlAsObject is Button button)
-                {
-                    button.UpdateState();
-                }
-            }
-        }
-    }
-
     public void Draw()
     {
+        if (CurrentScene == UIScene.CoopMenu && _coopStatus.Text != _multiplayerSession.StatusText)
+        {
+            _coopStatus.Text = _multiplayerSession.StatusText;
+        }
+
+        if (CurrentScene == UIScene.VersusLobby)
+            _versusLobby.RefreshStatus();
+
         GumService.Default.Draw();
     }
 }

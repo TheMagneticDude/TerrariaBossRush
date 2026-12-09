@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGameLibrary;
@@ -13,6 +14,7 @@ public class Game1 : Core
 
     public Game1() : base(AppName, WindowWidth, WindowHeight, false)
     {
+        InactiveSleepTime = TimeSpan.Zero;
     }
 
     protected override void Initialize()

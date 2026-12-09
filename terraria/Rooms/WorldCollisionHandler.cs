@@ -13,12 +13,10 @@ namespace terraria.Collision;
 
 public sealed class WorldCollisionHandler
 {
-    private readonly IPlayer _player;
     private readonly List<SpecialBlock> _specialBlocks;
 
-    public WorldCollisionHandler(IPlayer player, List<SpecialBlock> specialBlocks)
+    public WorldCollisionHandler(List<SpecialBlock> specialBlocks)
     {
-        _player = player;
         _specialBlocks = specialBlocks;
     }
 
@@ -84,20 +82,23 @@ public sealed class WorldCollisionHandler
             }
         }
         
-        if(e is IPlayer) {UpdatePlayerGroundContact(worldMesh);}
+        if (e is IPlayer player)
+        {
+            UpdatePlayerGroundContact(player, worldMesh);
+        }
     }
 
 
     
-    public void UpdatePlayerGroundContact(IReadOnlyList<CollisionSurface> worldMesh)
+    private static void UpdatePlayerGroundContact(IPlayer player, IReadOnlyList<CollisionSurface> worldMesh)
     {
         ArgumentNullException.ThrowIfNull(worldMesh);
         // Rectangle bounds truncate subpixel movement. Keep floor contact when
         // gravity moves the feet less than one pixel, but never during a jump.
-        if (_player.Velocity.Y < 0 || _player.IsGrounded) return;
+        if (player.Velocity.Y < 0 || player.IsGrounded) return;
 
-        float feet = _player.Position.Y + _player.Hitbox.BoundingBox.Height;
-        Rectangle bounds = _player.Hitbox.BoundingBox;
+        float feet = player.Position.Y + player.Hitbox.BoundingBox.Height;
+        Rectangle bounds = player.Hitbox.BoundingBox;
         foreach (CollisionSurface surface in worldMesh)
         {
             if (surface.VerticalOrientation) continue;
@@ -106,11 +107,11 @@ public sealed class WorldCollisionHandler
             if (bounds.Right > floor.Left && bounds.Left < floor.Right &&
                 gap >= -1f && gap <= 1f)
             {
-                _player.Position = new Vector2(_player.Position.X,
+                player.Position = new Vector2(player.Position.X,
                     floor.Top - bounds.Height);
-                _player.Velocity = new Vector2(_player.Velocity.X, 0f);
-                _player.IsGrounded = true;
-                _player.Hitbox.Update(_player.Position);
+                player.Velocity = new Vector2(player.Velocity.X, 0f);
+                player.IsGrounded = true;
+                player.Hitbox.Update(player.Position);
                 return;
             }
         }
@@ -211,14 +212,15 @@ public sealed class WorldCollisionHandler
         e.Position = newLocation;
         e.Velocity = new Vector2(e.Velocity.X, 0);
     }
-    public void SpecialBlockCollision()
+    public void SpecialBlockCollision(IPlayer player)
     {
+        ArgumentNullException.ThrowIfNull(player);
         // Use the resolved position, including a one-pixel probe below the feet.
-        _player.SpecialHitbox.Update(_player.Position);
+        player.SpecialHitbox.Update(player.Position);
         PlayerMovementEffects effect = PlayerMovementEffects.None;
         foreach(SpecialBlock sb in _specialBlocks)
         {
-            if (_player.SpecialHitbox.Intersects(sb.Hitbox))
+            if (player.SpecialHitbox.Intersects(sb.Hitbox))
             {
                 if (effect != PlayerMovementEffects.Burning)
                 {
@@ -226,7 +228,7 @@ public sealed class WorldCollisionHandler
                 }
             }
         }
-        _player.SetBlockContactEffect(effect);
+        player.SetBlockContactEffect(effect);
     }
 
     public void DEBUGHitbox(SpriteBatch sb, IReadOnlyList<CollisionSurface> worldMesh)

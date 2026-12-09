@@ -16,7 +16,7 @@ public static class TerrariaStats
     public static readonly AttackDefinition QueenBeePoisonStinger = new(22,
         new StatusEffectDefinition(StatusEffectType.Poison, 10f, 2f));
     public static readonly AttackDefinition WoodenSword = new(7);
-    public static readonly AttackDefinition MagicDagger = new(30);
+    public static readonly AttackDefinition MagicDagger = new(1000);
     public static readonly AttackDefinition WoodenBow = new(4 + 5);
     public static readonly AttackDefinition AmethystStaff = new(15);
     public static readonly AttackDefinition WoodenYoyo = new(9);

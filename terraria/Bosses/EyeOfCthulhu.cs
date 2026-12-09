@@ -1,3 +1,4 @@
+using terraria.Networking;
 using terraria.Collision;
 using terraria.Combat;
 using terraria.UI;
@@ -82,8 +83,28 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
         ChangeState(new CthulhuNormalState(this));
     }
 
-     public void SetAnimation(string animationName)
+    private string _animationName = "cthulhu-phase-1";
+
+    internal CoopBossPose CaptureCoopPose() =>
+        new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
+            _animationName == "cthulhu-phase-2", _facingRight, Rotation);
+
+    internal void ApplyCoopPose(CoopBossPose pose)
     {
+        Position = new Vector2(pose.X, pose.Y);
+        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        _facingRight = pose.Right;
+        Rotation = pose.Rotation;
+        string animation = pose.AltAnimation ? "cthulhu-phase-2" : "cthulhu-phase-1";
+        if (_animationName != animation)
+            SetAnimation(animation);
+    }
+
+    internal void AdvanceCoopAnimation(GameTime gameTime) => _sprite.Update(gameTime);
+
+    public void SetAnimation(string animationName)
+    {
+        _animationName = animationName;
         _sprite.Animation = _atlas.GetAnimation(animationName);
     }
 
