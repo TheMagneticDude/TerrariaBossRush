@@ -32,7 +32,7 @@ public class RoomManager
  
     private readonly string[] _roomFiles =
     {
-        "SlimeRoom.csv",
+        "slime_room.csv",
         "cthulhu_room.csv",
         "bee_room.csv"
     };
