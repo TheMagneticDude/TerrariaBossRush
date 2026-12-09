@@ -174,7 +174,7 @@ public class RoomManager
         if (DEBUG.ShowHitboxes)
         {
             _collisionHandler.DEBUGHitbox(spriteBatch, _meshGenerator.WorldMesh);
-            _collisionHandler.DEBUGVoid(spriteBatch);
+            _collisionHandler.DEBUGVoid(spriteBatch, _worldHandler.GetTransformMatrix());
         }
     }
 

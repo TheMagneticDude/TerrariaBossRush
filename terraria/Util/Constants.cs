@@ -16,7 +16,8 @@ namespace terraria
         //Changable values 
 
         //World movement vars
-        public static float FollowSpeed = 0.05f;//between 0f and 1f
+        public static float FollowSpeed = 0.78f;//between (0.70f - 0.85f)
+        public static float MaxCameraDistance = 600f;
         public static float VoidHeight = 800f; //void layer where anything below gets teleported to the sky
         //Movement vars
         public static float Gravity = 0.98f;//acceleration
@@ -25,8 +26,9 @@ namespace terraria
 
         public static void ResetSecretSettings()
         {
-            FollowSpeed = 0.05f;
+            FollowSpeed = 0.78f;
             Gravity = 0.98f;
+            VoidHeight = 800f;
         }
 
         //player enums

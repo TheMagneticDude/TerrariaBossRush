@@ -11,7 +11,8 @@ public abstract class Weapon : IWeapon
 {
     public ICollider Hitbox { get; protected set; }
 
-    public AttackDefinition AttackData { get; }
+    private readonly Func<AttackDefinition> _attackProvider;
+    public AttackDefinition AttackData => _attackProvider();
     public int Damage => AttackData.Damage;
     public int AttackId { get; private set; }
 
@@ -25,16 +26,19 @@ public abstract class Weapon : IWeapon
 
     public float AttackTimer { get; set; }
 
-    protected Weapon(
-        Texture2D texture,
-        float attackDuration = 0.25f, AttackDefinition attack = null)
+    protected Weapon(Texture2D texture, float attackDuration = 0.25f, Func<AttackDefinition> attackProvider = null)
     {
         Texture = texture;
-        AttackData = attack ?? TerrariaStats.WoodenSword;
+        _attackProvider = attackProvider ?? (() => TerrariaStats.WoodenSword);
         AttackDuration = attackDuration;
 
         IsAttacking = false;
         AttackTimer = 0f;
+    }
+
+    protected Weapon(Texture2D texture, float attackDuration, AttackDefinition attack)
+        : this(texture, attackDuration, attack != null ? () => attack : null)
+    {
     }
 
     public virtual void Attack(Vector2 playerLocation, bool facingRight)
