@@ -370,7 +370,7 @@ public class Player : IPlayer
         Vector2 aim = weapon?.AimDirection ?? Vector2.Zero;
         return new(Position.X, Position.Y, Enum.Parse<PlayerState>(AnimationName), FacingRight, CurrentHealth,
             CurrentMana, Hotbar.SelectedSlot, _health.IsHitFlashing, weapon?.IsAttacking ?? false,
-            weapon?.AttackTimer ?? 0f, weapon?.Rotation ?? 0f, aim.X, aim.Y);
+            weapon?.AttackTimer ?? 0f, weapon?.Rotation ?? 0f, aim.X, aim.Y, _health.Effects.CaptureVisualState());
     }
 
     internal void ApplyCoopPose(CoopPlayerPose pose)
@@ -379,7 +379,7 @@ public class Player : IPlayer
             return;
 
         ApplyRemotePose(new Vector2(pose.X, pose.Y), pose.Animation.ToString(), pose.Right);
-        _health.ApplyReplica(pose.Health, pose.HitFlash);
+        _health.ApplyReplica(pose.Health, pose.HitFlash, pose.Effects);
         _mana.ApplyReplica(pose.Mana);
         if (Hotbar.SelectedSlot != pose.Slot)
             Hotbar.SelectSlot(pose.Slot, this);

@@ -19,7 +19,7 @@ public class Slime: IBoss, IAuthoredCombatHitbox
 {
     public HealthComponent Health { get; } = new(TerrariaStats.BlueSlimeHealth, invulnerabilityDuration: 0f);
     public int ContactDamage => TerrariaStats.BlueSlimeContact;
-    private readonly RotatedRectangleCollider _hitbox = new(Vector2.Zero, 1f, 1f);
+    private readonly RotatedRectangleCollider _hitbox = new(Vector2.Zero, 70f, 46f);
 
     private readonly RectangleHitbox _profileHitbox = new("Bosses/Slime");
 
@@ -40,9 +40,6 @@ public class Slime: IBoss, IAuthoredCombatHitbox
         get
         {
             // Position is the shared center for rendering and collision resolution.
-            _hitbox.Width = _sprite.Width;
-            _hitbox.Height = _sprite.Height;
-            _hitbox.Rotation = 0f;
             _hitbox.Update(Position);
             return _hitbox;
         }
@@ -95,12 +92,12 @@ public class Slime: IBoss, IAuthoredCombatHitbox
 
     internal CoopBossPose CaptureCoopPose() =>
         new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
-            false, true, 0f);
+            false, true, 0f, Health.Effects.CaptureVisualState());
 
     internal void ApplyCoopPose(CoopBossPose pose)
     {
         Position = new Vector2(pose.X, pose.Y);
-        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        Health.ApplyReplica(pose.Health, pose.HitFlash, pose.Effects);
         string animation = pose.AltAnimation ? "slime" : "slime";
         if (_animationName != animation)
             SetAnimation(animation);

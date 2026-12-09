@@ -24,7 +24,10 @@ internal sealed class VersusLobby
         _panel.AddChild(_username);
 
         AddButton("Host Race", () => Connect(_session.HostRace));
-        AddButton("Join Race", () => Connect(_session.JoinRace));
+        _panel.AddChild(new Label { Text = "Six-character LAN lobby code" });
+        var lobbyCode = new TextBox { Width = 220, Height = 34 };
+        _panel.AddChild(lobbyCode);
+        AddButton("Join Race", () => Connect(name => _session.JoinRace(name, lobbyCode.Text)));
         _status = new Label { Text = string.Empty };
         _panel.AddChild(_status);
         _panel.AddChild(new Label { Text = "Leaderboard" });

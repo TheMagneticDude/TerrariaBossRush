@@ -246,6 +246,14 @@ public sealed class WorldCollisionHandler
                 //moving left, push right
                 newLocation.X = surfaceRect.Right + halfWidth;
             }
+            else if (e is Slime && bounds.Intersects(surfaceRect))
+            {
+                int pushLeft = bounds.Right - surfaceRect.Left;
+                int pushRight = surfaceRect.Right - bounds.Left;
+                newLocation.X = pushLeft <= pushRight
+                    ? surfaceRect.Left - halfWidth
+                    : surfaceRect.Right + halfWidth;
+            }
         }
 
         
@@ -293,6 +301,17 @@ public sealed class WorldCollisionHandler
             {
                 //moving up, puish down
                 newLocation.Y = surfaceRect.Bottom + halfHeight;
+            }
+            else if (e is Slime && bounds.Intersects(surfaceRect))
+            {
+                int pushUp = bounds.Bottom - surfaceRect.Top;
+                int pushDown = surfaceRect.Bottom - bounds.Top;
+                bool resolveUp = pushUp <= pushDown;
+                if (resolveUp)
+                    e.IsGrounded = true;
+                newLocation.Y = resolveUp
+                    ? surfaceRect.Top - halfHeight
+                    : surfaceRect.Bottom + halfHeight;
             }
         }
 

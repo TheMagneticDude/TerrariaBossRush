@@ -9,17 +9,18 @@ namespace terraria.Networking;
 
 internal static class TcpSession
 {
-    public static async Task HostAsync(Action onConnected, IPAddress bindAddress, int port,
-        ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode = null)
+    public static async Task HostAsync(Action onConnected, int port, int discoveryPort,
+        ISnapshotExchange exchange, CancellationToken cancellationToken, string lobbyCode)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var listener = new TcpListener(bindAddress, port);
+        var listener = new TcpListener(IPAddress.Any, port);
 
         try
         {
             listener.Start();
 
-            using TcpClient guest = await AcceptGuestAsync(listener, lobbyCode, cancellationToken).ConfigureAwait(false);
+            using TcpClient guest = await AcceptGuestAsync(listener, lobbyCode, discoveryPort, cancellationToken)
+                .ConfigureAwait(false);
             guest.NoDelay = true;
             using NetworkStream stream = guest.GetStream();
             using var reader = new StreamReader(stream, leaveOpen: true);
@@ -118,15 +119,12 @@ internal static class TcpSession
     }
 
     private static (string Hello, string Welcome) GetHandshake(ISnapshotExchange exchange) =>
-        exchange is CoopExchange ? ("coop-v2", "welcome-coop-v2") : ("hello", "welcome");
+        exchange is CoopExchange ? ("coop-v2", "welcome-coop-v2") : ("race-v2", "welcome-race-v2");
 
     private static async Task<TcpClient> AcceptGuestAsync(
-        TcpListener listener, string lobbyCode, CancellationToken cancellationToken)
+        TcpListener listener, string lobbyCode, int discoveryPort, CancellationToken cancellationToken)
     {
-        if (lobbyCode == null)
-            return await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
-
-        using var discovery = new UdpClient(LanLobby.DiscoveryPort);
+        using var discovery = new UdpClient(discoveryPort);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task advertise = LanLobby.AdvertiseAsync(discovery, lobbyCode, waiting.Token);
         try

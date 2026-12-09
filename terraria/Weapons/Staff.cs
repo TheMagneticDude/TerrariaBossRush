@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using terraria.Combat;
@@ -15,7 +16,13 @@ public sealed class Staff : ProjectileWeapon, IManaWeapon
         Texture2D projectileTexture,
         ProjectileManager projectiles,
         AttackDefinition attack = null)
-        : base(texture, projectileTexture, projectiles, attack != null ? () => attack : () => TerrariaStats.AmethystStaff,
+        : this(texture, projectileTexture, projectiles, () => attack ?? TerrariaStats.AmethystStaff)
+    {
+    }
+
+    internal Staff(Texture2D texture, Texture2D projectileTexture, ProjectileManager projectiles,
+        Func<AttackDefinition> attackProvider)
+        : base(texture, projectileTexture, projectiles, attackProvider,
             attackDuration: 0.55f, projectileSpeed: 450f, spawnOffset: 22f)
     {
     }

@@ -82,11 +82,11 @@ public class WeaponFactory
 
     public Bow CreateFireBow(ProjectileManager projectiles)
     {
-        return new Bow(_bowTexture, _arrowTexture, projectiles, TerrariaStats.FireBow);
+        return new Bow(_bowTexture, _arrowTexture, projectiles, () => TerrariaStats.FireBow);
     }
 
     public Staff CreateFrostStaff(ProjectileManager projectiles)
     {
-        return new Staff(_staffTexture, _boltTexture, projectiles, TerrariaStats.FrostStaff);
+        return new Staff(_staffTexture, _boltTexture, projectiles, () => TerrariaStats.FrostStaff);
     }
 }

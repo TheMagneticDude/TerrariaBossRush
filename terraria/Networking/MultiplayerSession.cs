@@ -1,6 +1,5 @@
 using System;
 using BossRush.Online;
-using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -30,7 +29,9 @@ internal sealed class MultiplayerSession : IDisposable
     public string StatusText { get; private set; } = string.Empty;
 
     public void Host() => Start(MultiplayerRole.Host, MultiplayerMode.Coop);
-    public void JoinLan(string input)
+    public void JoinLan(string input) => JoinLan(input, MultiplayerMode.Coop);
+
+    private void JoinLan(string input, MultiplayerMode mode, string username = null)
     {
         if (_attempt != null)
             return;
@@ -42,7 +43,7 @@ internal sealed class MultiplayerSession : IDisposable
             return;
         }
 
-        Start(MultiplayerRole.Guest, MultiplayerMode.Coop, lobbyCode: code);
+        Start(MultiplayerRole.Guest, mode, username, code);
     }
 
     public void HostOnline() => StartOnline(null);
@@ -79,7 +80,7 @@ internal sealed class MultiplayerSession : IDisposable
     }
 
     public void HostRace(string username) => Start(MultiplayerRole.Host, MultiplayerMode.Versus, username);
-    public void JoinRace(string username) => Start(MultiplayerRole.Guest, MultiplayerMode.Versus, username);
+    public void JoinRace(string username, string code) => JoinLan(code, MultiplayerMode.Versus, username);
 
     private void Start(MultiplayerRole role, MultiplayerMode mode,
         string username = null, string lobbyCode = null)
@@ -91,13 +92,14 @@ internal sealed class MultiplayerSession : IDisposable
 
         bool isVersus = mode == MultiplayerMode.Versus;
         int port = isVersus ? 5051 : 5050;
+        int discoveryPort = isVersus ? LanLobby.RaceDiscoveryPort : LanLobby.CoopDiscoveryPort;
 
-        if (role == MultiplayerRole.Host && !isVersus)
+        if (role == MultiplayerRole.Host)
             lobbyCode = LanLobby.CreateCode();
 
         StatusText = role == MultiplayerRole.Host
-            ? lobbyCode == null ? $"Waiting for a guest on port {port}..." : $"LAN code: {lobbyCode}  |  Waiting for a guest..."
-            : lobbyCode == null ? $"Connecting to {IPAddress.Loopback}:{port}..." : $"Looking for lobby {lobbyCode}...";
+            ? $"LAN code: {lobbyCode}  |  Waiting for a guest..."
+            : $"Looking for lobby {lobbyCode}...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource();
         ISnapshotExchange exchange = isVersus
@@ -105,8 +107,8 @@ internal sealed class MultiplayerSession : IDisposable
             : new CoopExchange(role);
         void OnConnected() => handshake.TrySetResult();
         Task connection = role == MultiplayerRole.Host
-            ? TcpSession.HostAsync(OnConnected, isVersus ? IPAddress.Loopback : IPAddress.Any, port, exchange, cancellation.Token, lobbyCode)
-            : ConnectGuestAsync(OnConnected, port, exchange, lobbyCode, cancellation.Token);
+            ? TcpSession.HostAsync(OnConnected, port, discoveryPort, exchange, cancellation.Token, lobbyCode)
+            : ConnectGuestAsync(OnConnected, port, discoveryPort, exchange, lobbyCode, cancellation.Token);
         _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange);
         if (!connection.IsCompleted)
         {
@@ -114,11 +116,11 @@ internal sealed class MultiplayerSession : IDisposable
         }
     }
 
-    private async Task ConnectGuestAsync(Action onConnected, int port,
+    private async Task ConnectGuestAsync(Action onConnected, int port, int discoveryPort,
         ISnapshotExchange exchange, string lobbyCode, CancellationToken cancellationToken)
     {
-        string hostAddress = lobbyCode == null ? IPAddress.Loopback.ToString()
-            : await LanLobby.FindHostAsync(lobbyCode, cancellationToken).ConfigureAwait(false);
+        string hostAddress = await LanLobby.FindHostAsync(lobbyCode, discoveryPort, cancellationToken)
+            .ConfigureAwait(false);
 
         await TcpSession.JoinAsync(onConnected, hostAddress, port, exchange, cancellationToken).ConfigureAwait(false);
     }
@@ -134,7 +136,7 @@ internal sealed class MultiplayerSession : IDisposable
         {
             if (attempt.Connection.IsFaulted)
             {
-                Console.WriteLine($"Co-op {attempt.Role}: {attempt.Connection.Exception.GetBaseException().Message}");
+                Console.WriteLine($"{ModeName(attempt)} {attempt.Role}: {attempt.Connection.Exception.GetBaseException().Message}");
             }
 
             if (!attempt.Cancellation.IsCancellationRequested)
@@ -162,9 +164,12 @@ internal sealed class MultiplayerSession : IDisposable
         {
             Role = attempt.Role;
             StatusText = string.Empty;
-            Console.WriteLine($"Co-op connected as {Role}.");
+            Console.WriteLine($"{ModeName(attempt)} connected as {Role}.");
         }
     }
+
+    private static string ModeName(ConnectionAttempt attempt) =>
+        attempt.Exchange is RaceSnapshotExchange ? "VS" : "Co-op";
 
     public CoopExchange Coop => _attempt?.Exchange as CoopExchange;
     private RaceSnapshotExchange Race => _attempt?.Exchange as RaceSnapshotExchange;

@@ -6,13 +6,15 @@ namespace terraria;
 
 internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local)
 {
+    private long _startTimestamp;
+
     public RaceSnapshot Local { get; private set; } = local;
 
     public TimeSpan Elapsed => Local.State switch
     {
         RaceState.Ready => TimeSpan.Zero,
         RaceState.Finished or RaceState.Died => TimeSpan.FromTicks(Local.ElapsedTicks),
-        _ => Stopwatch.GetElapsedTime(Local.StartTimestamp)
+        _ => Stopwatch.GetElapsedTime(_startTimestamp)
     };
 
     public void Advance(RaceSnapshot opponent)
@@ -22,10 +24,11 @@ internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local)
             if (role == MultiplayerRole.Guest && opponent.State == RaceState.Ready)
                 return;
 
-            long start = role == MultiplayerRole.Host
-                ? Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency
-                : opponent.StartTimestamp;
-            Local = Local with { State = RaceState.Countdown, StartTimestamp = start };
+            // Stopwatch timestamps are local to each machine.
+            _startTimestamp = Stopwatch.GetTimestamp();
+            if (role == MultiplayerRole.Host || opponent.State == RaceState.Countdown)
+                _startTimestamp += 3 * Stopwatch.Frequency;
+            Local = Local with { State = RaceState.Countdown };
         }
 
         if (Local.State == RaceState.Countdown && Elapsed >= TimeSpan.Zero)

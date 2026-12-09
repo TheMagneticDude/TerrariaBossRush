@@ -12,7 +12,8 @@ namespace terraria.Networking;
 
 internal static class LanLobby
 {
-    internal const int DiscoveryPort = 5052;
+    internal const int CoopDiscoveryPort = 5052;
+    internal const int RaceDiscoveryPort = 5053;
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const int CodeLength = 6;
 
@@ -44,7 +45,7 @@ internal static class LanLobby
         }
     }
 
-    public static async Task<string> FindHostAsync(string code, CancellationToken cancellationToken)
+    public static async Task<string> FindHostAsync(string code, int discoveryPort, CancellationToken cancellationToken)
     {
         using var socket = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
         byte[] query = Query(code);
@@ -57,7 +58,7 @@ internal static class LanLobby
             {
                 try
                 {
-                    await socket.SendAsync(query, new IPEndPoint(target, DiscoveryPort), cancellationToken)
+                    await socket.SendAsync(query, new IPEndPoint(target, discoveryPort), cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (SocketException exception) when (target != IPAddress.Loopback)
@@ -73,7 +74,7 @@ internal static class LanLobby
                 while (true)
                 {
                     var packet = await socket.ReceiveAsync(wait.Token).ConfigureAwait(false);
-                    if (packet.RemoteEndPoint.Port == DiscoveryPort && packet.Buffer.AsSpan().SequenceEqual(reply))
+                    if (packet.RemoteEndPoint.Port == discoveryPort && packet.Buffer.AsSpan().SequenceEqual(reply))
                         return packet.RemoteEndPoint.Address.ToString();
                 }
             }
