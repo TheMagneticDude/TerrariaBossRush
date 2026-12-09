@@ -502,8 +502,14 @@ internal sealed class GameplayState : IDisposable
             {
                 if (race.Match.Local.State == RaceState.Countdown)
                     countdown = (int)Math.Clamp(Math.Ceiling(-race.Match.Elapsed.TotalSeconds), 1, 3);
-                else if (race.Match.Local.ResultAgainst(race.Opponent, race.OpponentDisconnected) == RaceResult.NoFinishers)
-                    raceOverlay = HudOverlay.BothDnf;
+                else
+                    raceOverlay = race.Match.Local.ResultAgainst(race.Opponent, race.OpponentDisconnected) switch
+                    {
+                        RaceResult.LocalWin => HudOverlay.RaceVictory,
+                        RaceResult.RemoteWin => HudOverlay.RaceLoss,
+                        RaceResult.NoFinishers => HudOverlay.BothDnf,
+                        _ => HudOverlay.None
+                    };
             }
 
             return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, raceOverlay, countdown);

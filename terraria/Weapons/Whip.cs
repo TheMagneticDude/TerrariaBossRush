@@ -14,7 +14,8 @@ public sealed class Whip : TetherWeapon
     private const int SegmentCount = 12;
     private readonly Texture2D _segments;
 
-    public Whip(Texture2D texture, Texture2D segments, SoundEffect GETBACKTOWORK) : base(texture, 0.45f, TerrariaStats.LeatherWhip)
+    public Whip(Texture2D texture, Texture2D segments, SoundEffect GETBACKTOWORK)
+        : base(texture, 0.45f, () => TerrariaStats.LeatherWhip)
     {
         _segments = segments;
         sfx = GETBACKTOWORK;

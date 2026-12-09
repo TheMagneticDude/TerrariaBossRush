@@ -11,7 +11,8 @@ public sealed class Yoyo : TetherWeapon
     private readonly Texture2D _head;
     private readonly Texture2D _stringPixel;
 
-    public Yoyo(Texture2D texture, Texture2D head, Texture2D stringPixel) : base(texture, 1.1f, TerrariaStats.WoodenYoyo)
+    public Yoyo(Texture2D texture, Texture2D head, Texture2D stringPixel)
+        : base(texture, 1.1f, () => TerrariaStats.WoodenYoyo)
     {
         _head = head;
         _stringPixel = stringPixel;

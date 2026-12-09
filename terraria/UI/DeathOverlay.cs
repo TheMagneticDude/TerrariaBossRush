@@ -28,6 +28,7 @@ public static class DeathOverlay
         ['B'] = ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
         ['H'] = ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
         ['C'] = ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+        ['L'] = ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
         ['1'] = ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
         ['2'] = ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
         ['3'] = ["11110", "00001", "00001", "01110", "00001", "00001", "11110"]
@@ -42,6 +43,7 @@ public static class DeathOverlay
     private static readonly PixelText Prompt = new("PRESS R TO RESTART");
     private static readonly PixelText VictoryTitle = new("YOU WIN!");
     private static readonly PixelText VictoryPrompt = new("PRESS ENTER FOR MENU");
+    private static readonly PixelText RaceLossTitle = new("YOU LOST");
     private static readonly PixelText BothDnfTitle = new("BOTH DNF");
     private static readonly PixelText RaceMenuPrompt = new("PRESS ESC FOR MENU");
     private static readonly PixelText[] CountdownNumbers = [new("1"), new("2"), new("3")];
@@ -51,6 +53,12 @@ public static class DeathOverlay
 
     internal static void DrawVictory(SpriteBatch spriteBatch, Texture2D pixel) =>
         DrawOverlay(spriteBatch, pixel, VictoryTitle, VictoryPrompt, Color.Gold);
+
+    internal static void DrawRaceVictory(SpriteBatch spriteBatch, Texture2D pixel) =>
+        DrawOverlay(spriteBatch, pixel, VictoryTitle, RaceMenuPrompt, Color.Gold);
+
+    internal static void DrawRaceLoss(SpriteBatch spriteBatch, Texture2D pixel) =>
+        DrawOverlay(spriteBatch, pixel, RaceLossTitle, RaceMenuPrompt, new Color(255, 80, 80));
 
     internal static void DrawBothDnf(SpriteBatch spriteBatch, Texture2D pixel) =>
         DrawOverlay(spriteBatch, pixel, BothDnfTitle, RaceMenuPrompt, new Color(255, 80, 80));
