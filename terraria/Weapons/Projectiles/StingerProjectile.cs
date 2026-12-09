@@ -17,10 +17,5 @@ public sealed class StingerProjectile : Projectile
     {
     }
 
-    public override void Draw(SpriteBatch spriteBatch)
-    {
-        // The source sprite points upward; the base class rotates it along flight.
-        float pulse = 1f + 0.1f * MathF.Sin(Age * 12f);
-        DrawSprite(spriteBatch, pulse);
-    }
+    protected override float SpriteScale => 1f + 0.1f * MathF.Sin(Age * 12f);
 }

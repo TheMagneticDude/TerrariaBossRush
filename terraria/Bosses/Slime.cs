@@ -1,3 +1,4 @@
+using terraria.Networking;
 using terraria.Hitboxes;
 using terraria.Collision;
 using terraria.Combat;
@@ -90,8 +91,26 @@ public class Slime: IBoss, IAuthoredCombatHitbox
         Color = c;
     }
 
+    private string _animationName = "slime";
+
+    internal CoopBossPose CaptureCoopPose() =>
+        new(Position.X, Position.Y, Health.CurrentHealth, Health.IsHitFlashing,
+            false, true, 0f);
+
+    internal void ApplyCoopPose(CoopBossPose pose)
+    {
+        Position = new Vector2(pose.X, pose.Y);
+        Health.ApplyReplica(pose.Health, pose.HitFlash);
+        string animation = pose.AltAnimation ? "slime" : "slime";
+        if (_animationName != animation)
+            SetAnimation(animation);
+    }
+
+    internal void AdvanceCoopAnimation(GameTime gameTime) => _sprite.Update(gameTime);
+
     public void SetAnimation(string animationName)
     {
+        _animationName = animationName;
         _sprite.Animation = _atlas.GetAnimation(animationName);
     }
 
