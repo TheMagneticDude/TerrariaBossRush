@@ -24,7 +24,13 @@ public static class DeathOverlay
         ['N'] = ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
         ['!'] = ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
         ['F'] = ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-        ['M'] = ["10001", "11011", "10101", "10101", "10001", "10001", "10001"]
+        ['M'] = ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+        ['B'] = ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+        ['H'] = ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+        ['C'] = ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+        ['1'] = ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+        ['2'] = ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+        ['3'] = ["11110", "00001", "00001", "01110", "00001", "00001", "11110"]
     };
 
     private readonly record struct PixelText(Rectangle[] Geometry, int Length)
@@ -36,12 +42,28 @@ public static class DeathOverlay
     private static readonly PixelText Prompt = new("PRESS R TO RESTART");
     private static readonly PixelText VictoryTitle = new("YOU WIN!");
     private static readonly PixelText VictoryPrompt = new("PRESS ENTER FOR MENU");
+    private static readonly PixelText BothDnfTitle = new("BOTH DNF");
+    private static readonly PixelText RaceMenuPrompt = new("PRESS ESC FOR MENU");
+    private static readonly PixelText[] CountdownNumbers = [new("1"), new("2"), new("3")];
 
     public static void Draw(SpriteBatch spriteBatch, Texture2D pixel) =>
         DrawOverlay(spriteBatch, pixel, Title, Prompt, new Color(255, 80, 80));
 
     internal static void DrawVictory(SpriteBatch spriteBatch, Texture2D pixel) =>
         DrawOverlay(spriteBatch, pixel, VictoryTitle, VictoryPrompt, Color.Gold);
+
+    internal static void DrawBothDnf(SpriteBatch spriteBatch, Texture2D pixel) =>
+        DrawOverlay(spriteBatch, pixel, BothDnfTitle, RaceMenuPrompt, new Color(255, 80, 80));
+
+    internal static void DrawCountdown(SpriteBatch spriteBatch, Texture2D pixel, int seconds)
+    {
+        Viewport viewport = spriteBatch.GraphicsDevice.Viewport;
+        spriteBatch.Draw(pixel, new Rectangle(0, 0, viewport.Width, viewport.Height), Color.Black * 0.45f);
+
+        int scale = System.Math.Clamp(viewport.Height / 55, 1, 14);
+        DrawCenteredText(spriteBatch, pixel, CountdownNumbers[seconds - 1], viewport.Width,
+            (viewport.Height - 7 * scale) / 2, scale, Color.Gold);
+    }
 
     private static void DrawOverlay(SpriteBatch spriteBatch, Texture2D pixel,
         PixelText title, PixelText prompt, Color titleColor)
