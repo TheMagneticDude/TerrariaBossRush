@@ -140,13 +140,22 @@ public class RoomFactory
         {
             "QueenBee" => factory.CreateQueenBee(target, _bossProjectiles ?? factory.Projectiles),
             "Cthulhu" => factory.CreateCthulhu(target),
-            "Slime" => factory.CreateSlime(target),
+            "Slime" => factory.CreateColoredSlime(target, GetRandomSlimeColor()),
             _ => throw new Exception("Unknown boss: " + objectName)
         };
 
         boss.Position = location;
 
         return boss;
+    }
+
+    private static Color GetRandomSlimeColor()
+    {
+        return new Color(
+            Random.Shared.Next(256),
+            Random.Shared.Next(256),
+            Random.Shared.Next(256)
+        );
     }
 
     private Vector2 GetLocation(string location)
