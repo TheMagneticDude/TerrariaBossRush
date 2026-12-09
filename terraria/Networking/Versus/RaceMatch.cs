@@ -1,34 +1,30 @@
 using System;
-using System.Diagnostics;
 using terraria.Networking;
 
 namespace terraria;
 
-internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local)
+internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local, long hostClockOffset)
 {
-    private long _startTimestamp;
-
     public RaceSnapshot Local { get; private set; } = local;
 
     public TimeSpan Elapsed => Local.State switch
     {
         RaceState.Ready => TimeSpan.Zero,
         RaceState.Finished or RaceState.Died => TimeSpan.FromTicks(Local.ElapsedTicks),
-        _ => Stopwatch.GetElapsedTime(_startTimestamp)
+        _ => TimeSpan.FromTicks(RaceSnapshotExchange.ClockTicks + hostClockOffset - Local.StartClockTicks)
     };
 
     public void Advance(RaceSnapshot opponent)
     {
         if (Local.State == RaceState.Ready)
         {
-            if (role == MultiplayerRole.Guest && opponent.State == RaceState.Ready)
+            if (role == MultiplayerRole.Guest && opponent.StartClockTicks == 0)
                 return;
 
-            // Stopwatch timestamps are local to each machine.
-            _startTimestamp = Stopwatch.GetTimestamp();
-            if (role == MultiplayerRole.Host || opponent.State == RaceState.Countdown)
-                _startTimestamp += 3 * Stopwatch.Frequency;
-            Local = Local with { State = RaceState.Countdown };
+            long start = role == MultiplayerRole.Host
+                ? RaceSnapshotExchange.ClockTicks + TimeSpan.FromSeconds(3).Ticks
+                : opponent.StartClockTicks;
+            Local = Local with { State = RaceState.Countdown, StartClockTicks = start };
         }
 
         if (Local.State == RaceState.Countdown && Elapsed >= TimeSpan.Zero)

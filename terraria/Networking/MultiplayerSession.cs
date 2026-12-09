@@ -28,7 +28,7 @@ internal sealed class MultiplayerSession : IDisposable
     public MultiplayerRole? Role { get; private set; }
     public string StatusText { get; private set; } = string.Empty;
 
-    public void Host() => Start(MultiplayerRole.Host, MultiplayerMode.Coop);
+    public void HostLan() => Start(MultiplayerRole.Host, MultiplayerMode.Coop);
     public void JoinLan(string input) => JoinLan(input, MultiplayerMode.Coop);
 
     private void JoinLan(string input, MultiplayerMode mode, string username = null)
@@ -101,7 +101,7 @@ internal sealed class MultiplayerSession : IDisposable
             ? $"LAN code: {lobbyCode}  |  Waiting for a guest..."
             : $"Looking for lobby {lobbyCode}...";
         var cancellation = new CancellationTokenSource();
-        var handshake = new TaskCompletionSource();
+        var handshake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         ISnapshotExchange exchange = isVersus
             ? new RaceSnapshotExchange(username)
             : new CoopExchange(role);
@@ -122,7 +122,8 @@ internal sealed class MultiplayerSession : IDisposable
         string hostAddress = await LanLobby.FindHostAsync(lobbyCode, discoveryPort, cancellationToken)
             .ConfigureAwait(false);
 
-        await TcpSession.JoinAsync(onConnected, hostAddress, port, exchange, cancellationToken).ConfigureAwait(false);
+        await TcpSession.JoinAsync(onConnected, hostAddress, port, exchange, cancellationToken, lobbyCode)
+            .ConfigureAwait(false);
     }
 
     public void Update()
@@ -141,11 +142,17 @@ internal sealed class MultiplayerSession : IDisposable
 
             if (!attempt.Cancellation.IsCancellationRequested)
             {
-                StatusText = attempt.Connection.Exception?.GetBaseException() is OnlineCoopException onlineError ? onlineError.Message :
+                StatusText = attempt.Connection.Exception?.GetBaseException() switch
+                {
+                    OnlineCoopException onlineError => onlineError.Message,
+                    LanConnectionException lanError => lanError.Message,
+                    TimeoutException timeout => timeout.Message,
+                    _ =>
                     Role.HasValue ? "Peer disconnected." :
                     attempt.Lobby != null ? "The online relay disconnected. Try again." :
-                    attempt.Connection.Exception?.GetBaseException() is TimeoutException timeout ? timeout.Message :
-                    attempt.Role == MultiplayerRole.Host ? "Could not host. Try again." : "Could not connect. Try again.";
+                    attempt.Role == MultiplayerRole.Host ? "Could not host the LAN lobby. Try again." :
+                    "Could not connect over LAN. Check that both players are on the same network."
+                };
             }
 
             Role = null;
@@ -176,6 +183,7 @@ internal sealed class MultiplayerSession : IDisposable
 
     public RaceSnapshot LocalRace => Race?.Local;
     public RaceSnapshot RemoteRace => Race?.Remote;
+    public long RaceHostClockOffset => Race?.HostClockOffset ?? 0;
     public void PublishRace(RaceSnapshot snapshot) => Race?.Publish(snapshot);
 
     public void Stop()

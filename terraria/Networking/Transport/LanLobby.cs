@@ -89,7 +89,7 @@ internal static class LanLobby
 
     internal static HashSet<IPAddress> DiscoveryTargets()
     {
-        var targets = new HashSet<IPAddress> { IPAddress.Loopback };
+        var targets = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.Broadcast };
         foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (network.OperationalStatus != OperationalStatus.Up ||
@@ -102,9 +102,12 @@ internal static class LanLobby
                     continue;
 
                 byte[] broadcast = address.Address.GetAddressBytes();
-                byte[] mask = address.IPv4Mask.GetAddressBytes();
+                int prefix = address.PrefixLength;
                 for (int index = 0; index < broadcast.Length; index++)
-                    broadcast[index] |= (byte)~mask[index];
+                {
+                    int hostBits = Math.Clamp((index + 1) * 8 - prefix, 0, 8);
+                    broadcast[index] |= (byte)((1 << hostBits) - 1);
+                }
                 targets.Add(new IPAddress(broadcast));
             }
         }
