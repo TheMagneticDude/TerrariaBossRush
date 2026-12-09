@@ -5,3 +5,5 @@ Sprint,Project,Type count,Member row count,Mean maintainability index,Mean cyclo
 3,MonoGameLibrary,14,260,87.214,20.143,6.214,2,101.143,18.071
 4,Game,94,1161,83.606,12.191,8.585,4,58.213,18.16
 4,MonoGameLibrary,14,263,84.929,18.714,6.214,2,99.714,18.143
+5,Game,159,2081,82.969,14.679,10.063,4,66.937,23.635
+5,MonoGameLibrary,14,273,85.071,19.286,6.214,2,98.786,18.5

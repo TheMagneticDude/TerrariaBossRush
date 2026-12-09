@@ -1,6 +1,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CodeMetrics;
+using System.Text.Json;
+using System.Xml.Linq;
 
 if (args.Length != 2)
     throw new ArgumentException("Usage: GenerateMetrics <repository-root> <output.csv>");
@@ -11,22 +13,61 @@ string packageRoot = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
 string FindPackageDirectory(string name, string pattern) => Directory.GetDirectories(Path.Combine(packageRoot, name), pattern)
     .OrderByDescending(path => Version.Parse(Path.GetFileName(path))).First();
 string referenceDirectory = Path.Combine(FindPackageDirectory("microsoft.netcore.app.ref", "9.*"), "ref", "net9.0");
-string monoGameAssembly = Path.Combine(FindPackageDirectory("monogame.framework.desktopgl", "3.8.*"), "lib", "net8.0", "MonoGame.Framework.dll");
-var references = Directory.GetFiles(referenceDirectory, "*.dll").Select(path => MetadataReference.CreateFromFile(path)).ToList();
-references.Add(MetadataReference.CreateFromFile(monoGameAssembly));
+var frameworkAssemblies = Directory.GetFiles(referenceDirectory, "*.dll");
+var frameworkNames = frameworkAssemblies.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp13,
     preprocessorSymbols: new[] { "DEBUG", "TRACE", "NET", "NET9_0", "NETCOREAPP" });
 var compilationOptions = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
 var rows = new List<string[]>();
 
-CSharpCompilation LoadProject(string name, IEnumerable<MetadataReference> projectReferences)
+IEnumerable<MetadataReference> PackageReferences(string projectDirectory)
 {
-    var sources = Directory.EnumerateFiles(Path.Combine(root, name), "*.cs", SearchOption.AllDirectories)
-        .Where(path => !Path.GetRelativePath(Path.Combine(root, name), path).Split(Path.DirectorySeparatorChar)
+    string assetsPath = Path.Combine(projectDirectory, "obj", "project.assets.json");
+    if (!File.Exists(assetsPath))
+        throw new FileNotFoundException($"Run dotnet restore for {projectDirectory} before generating metrics.", assetsPath);
+
+    using var assets = JsonDocument.Parse(File.ReadAllText(assetsPath));
+    var libraries = assets.RootElement.GetProperty("libraries");
+    var packageFolders = assets.RootElement.GetProperty("packageFolders").EnumerateObject()
+        .Select(folder => folder.Name).ToArray();
+    var packages = assets.RootElement.GetProperty("targets").GetProperty("net9.0");
+    foreach (var package in packages.EnumerateObject())
+    {
+        var library = libraries.GetProperty(package.Name);
+        if (library.GetProperty("type").GetString() != "package" ||
+            !package.Value.TryGetProperty("compile", out var assemblies))
+            continue;
+
+        foreach (var assembly in assemblies.EnumerateObject())
+        {
+            if (!assembly.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                frameworkNames.Contains(Path.GetFileName(assembly.Name)))
+                continue;
+
+            string relativePath = Path.Combine(library.GetProperty("path").GetString()!, assembly.Name);
+            string path = packageFolders.Select(folder => Path.Combine(folder, relativePath)).FirstOrDefault(File.Exists)
+                ?? throw new FileNotFoundException($"Restore the package containing {relativePath}.");
+            yield return MetadataReference.CreateFromFile(path);
+        }
+    }
+}
+
+CSharpCompilation LoadProject(string name, params MetadataReference[] projectReferences)
+{
+    string projectDirectory = Path.Combine(root, name);
+    var project = XDocument.Load(Path.Combine(projectDirectory, name + ".csproj"));
+    var linkedSources = project.Descendants("Compile").Where(item => item.Attribute("Link") != null)
+        .Select(item => Path.GetFullPath(Path.Combine(projectDirectory, item.Attribute("Include")!.Value)));
+    var sources = Directory.EnumerateFiles(projectDirectory, "*.cs", SearchOption.AllDirectories)
+        .Where(path => !Path.GetRelativePath(projectDirectory, path).Split(Path.DirectorySeparatorChar)
             .Any(part => part is "bin" or "obj"))
+        .Concat(linkedSources)
+        .Distinct(StringComparer.Ordinal)
         .OrderBy(path => path, StringComparer.Ordinal)
         .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path));
-    var compilation = CSharpCompilation.Create(name, sources, projectReferences, compilationOptions.WithOutputKind(name == "terraria" ? OutputKind.WindowsApplication : OutputKind.DynamicallyLinkedLibrary));
+    var references = frameworkAssemblies.Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+        .Concat(PackageReferences(projectDirectory)).Concat(projectReferences);
+    var compilation = CSharpCompilation.Create(name, sources, references, compilationOptions.WithOutputKind(name == "terraria" ? OutputKind.WindowsApplication : OutputKind.DynamicallyLinkedLibrary));
     var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     if (errors.Length > 0)
         throw new InvalidOperationException(string.Join(Environment.NewLine, errors.Select(d => d.ToString())));
@@ -51,10 +92,9 @@ void Collect(CodeAnalysisMetricData data, string project)
     foreach (var child in data.Children) Collect(child, project);
 }
 
-var library = LoadProject("MonoGameLibrary", references);
+var library = LoadProject("MonoGameLibrary");
 Collect(await CodeAnalysisMetricData.ComputeAsync(new CodeMetricsAnalysisContext(library, CancellationToken.None)), "MonoGameLibrary");
-var gameReferences = references.Cast<MetadataReference>().Append(library.ToMetadataReference());
-var game = LoadProject("terraria", gameReferences);
+var game = LoadProject("terraria", library.ToMetadataReference());
 Collect(await CodeAnalysisMetricData.ComputeAsync(new CodeMetricsAnalysisContext(game, CancellationToken.None)), "terraria");
 
 string Escape(string value) => value.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0
