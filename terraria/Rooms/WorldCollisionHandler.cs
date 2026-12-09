@@ -28,6 +28,9 @@ public sealed class WorldCollisionHandler
 
         float movementMultiplier = e is IBoss boss ? boss.Health.Effects.MovementMultiplier : 1f;
 
+        
+        if(e.Position.Y >= VoidHeight){e.Position = new Vector2(e.Position.X, -VoidHeight);} //teleport entity back up
+
         if (e is EyeOfCthulhu || e is QueenBee)
         {
             e.Position += e.Velocity * movementMultiplier;
@@ -238,6 +241,31 @@ public sealed class WorldCollisionHandler
         {
             s.DrawDebug(sb);
         }
+    }
+
+    public void DEBUGVoid(SpriteBatch sb)
+    {
+        void DrawLine(SpriteBatch spriteBatch, Texture2D pixel, Vector2 p1, Vector2 p2, Color color, int thickness = 1)
+        {
+            float distance = Vector2.Distance(p1, p2);
+            float angle = (float)Math.Atan2(p2.Y - p1.Y, p2.X - p1.X);
+
+            spriteBatch.Draw(
+                texture: pixel,
+                position: p1,
+                sourceRectangle: null,
+                color: color,
+                rotation: angle,
+                origin: Vector2.Zero,
+                scale: new Vector2(distance, thickness), // Stretch the 1x1 pixel to the line's length
+                effects: SpriteEffects.None,
+                layerDepth: 0f
+            );
+        }
+        Texture2D pixel = DEBUG.BlankTexture;
+        Vector2 left = new Vector2(_player.Position.X-WindowWidth, VoidHeight);
+        Vector2 right = new Vector2(_player.Position.X+WindowWidth, VoidHeight);
+        DrawLine(sb, pixel, left, right, Color.Red, 1);
     }
 
 

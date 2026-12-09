@@ -79,7 +79,7 @@ internal sealed class GameplayState : IDisposable
         _inputManager = new InputManager();
         _p1Input = new PlayerInput(_inputManager);
     }
-
+ 
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice, Game game, Action onExitGame)
     {
         _content = content;

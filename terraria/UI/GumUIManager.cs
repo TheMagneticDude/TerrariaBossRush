@@ -23,6 +23,7 @@ public enum UIScene
     OptionsMenu,
     Victory,
     VersusLobby,
+    SecretSettings,
 #if DEBUG
     HitboxEditor
 #endif
@@ -48,6 +49,7 @@ public class GumUIManager
     private FrameworkElement _escapeMenuRoot;
     private Label _escapeMenuTitle;
     private FrameworkElement _optionsMenuRoot;
+    private FrameworkElement _secretSettingsRoot;
 
     private KeyAction? _actionWaitingForRebind = null;
     private Button _buttonWaitingForRebind = null;
@@ -106,6 +108,7 @@ public class GumUIManager
         _raceHud.AddToRoot();
         _raceHud.Visual.Anchor(Anchor.Top);
         _raceHud.Visual.Y = 12;
+        _secretSettingsRoot = BuildSecretSettingsMenu();
 
         ChangeScene(UIScene.StartMenu);
     }
@@ -131,6 +134,7 @@ public class GumUIManager
         _optionsMenuRoot.IsVisible = CurrentScene == UIScene.OptionsMenu;
         _versusLobby.SetVisible(CurrentScene == UIScene.VersusLobby);
         _raceHud.IsVisible = false;
+        _secretSettingsRoot.IsVisible = CurrentScene == UIScene.SecretSettings;
     }
 
     internal void SetRaceHud(string text)
@@ -139,6 +143,157 @@ public class GumUIManager
             CurrentScene is UIScene.Playing or UIScene.EscapeMenu or UIScene.OptionsMenu;
         if (_raceHud.IsVisible)
             _raceHud.Text = text;
+        var panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text =  AppName};
+        panel.AddChild(title);
+
+        var startBtn = new Button { Text = "Start", Width = 220, Height = 40 };
+        startBtn.Click += (_, _) => {ChangeScene(UIScene.Playing); GameStarted = true;};
+        panel.AddChild(startBtn);
+
+        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
+        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
+        panel.AddChild(optionsBtn);
+
+#if DEBUG
+        var editorBtn = new Button { Text = "Enemy Hitbox Editor", Width = 220, Height = 40 };
+        editorBtn.Click += (_, _) => ChangeScene(UIScene.HitboxEditor);
+        panel.AddChild(editorBtn);
+#endif
+
+        
+        var difficultyBtn = new Button { Text = $"Difficulty: {GetDifficultyText()}", Width = 220, Height = 40 };
+        difficultyBtn.Click += (_, _) =>
+        {
+            ChangeDifficulty();
+            difficultyBtn.Text = $"Difficulty: {GetDifficultyText()}";
+        };
+        panel.AddChild(difficultyBtn);
+
+        var quitBtn = new Button { Text = "Quit", Width = 220, Height = 40 };
+        quitBtn.Click += (_, _) => _onExitGame?.Invoke();
+        panel.AddChild(quitBtn);
+
+        SetButtonColors(panel, Color.Transparent);
+
+        return panel;
+    }
+
+    public void ChangeDifficulty()
+    {
+        Difficulty = (Difficulty + 1) % 3;
+    }
+
+    private string GetDifficultyText()
+    {
+        switch (Difficulty)
+        {
+            case 0:
+            return "Easy";
+            case 1:
+            return "Medium";
+            case 2:
+            return "Hard";
+            default:
+            return "Unknown";
+        }
+    }
+
+    private FrameworkElement BuildSecretSettingsMenu()
+    {
+        StackPanel panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text = "SUPER SECRET SETTINGS" };
+        panel.AddChild(title);
+
+        var scrollViewer = new ScrollViewer
+        {
+            Width = 380,
+            Height = 320
+        };
+        scrollViewer.InnerPanel.StackSpacing = 8;
+        panel.AddChild(scrollViewer);
+
+        var sliders = new List<Action>();
+
+        void AddConstantSlider(string name, float min, float max, Func<float> getter, Action<float> setter)
+        {
+            var label = new Label { Text = $"{name}: {getter():0.00}" };
+            var slider = new Slider
+            {
+                Width = 350,
+                Minimum = min,
+                Maximum = max,
+                Value = getter(),
+                IsMoveToPointEnabled = true
+            };
+
+            slider.ValueChanged += (_, _) =>
+            {
+                float val = (float)slider.Value;
+                setter(val);
+                label.Text = $"{name}: {val:0.00}";
+            };
+
+            sliders.Add(() =>
+            {
+                slider.Value = getter();
+                label.Text = $"{name}: {getter():0.00}";
+            });
+
+            scrollViewer.AddChild(label);
+            scrollViewer.AddChild(slider);
+        }
+
+        AddConstantSlider("Gravity", 0.05f, 3.0f, () => Gravity, v => Gravity = v);
+        AddConstantSlider("Camera Follow Speed", 0.01f, 1.0f, () => FollowSpeed, v => FollowSpeed = v);
+        AddConstantSlider("Void Floor", 0, 10000, () => VoidHeight, v => VoidHeight = v);
+
+        var resetBtn = new Button { Text = "Reset Defaults", Width = 380, Height = 40 };
+        resetBtn.Click += (_, _) =>
+        {
+            ResetSecretSettings();
+            foreach (var refresh in sliders) refresh();
+        };
+        panel.AddChild(resetBtn);
+
+        var backBtn = new Button { Text = "Back", Width = 380, Height = 40 };
+        backBtn.Click += (_, _) => ChangeScene(_previousScene);
+        panel.AddChild(backBtn);
+
+        SetButtonColors(panel, Color.DimGray);
+
+        return panel;
+    }
+
+    private FrameworkElement BuildEscapeMenu()
+    {
+        var panel = CreateCenteredColumnPanel();
+
+        var title = new Label { Text = "PAUSED" };
+        panel.AddChild(title);
+
+        var resumeBtn = new Button { Text = "Resume", Width = 220, Height = 40 };
+        resumeBtn.Click += (_, _) => ChangeScene(UIScene.Playing);
+        panel.AddChild(resumeBtn);
+
+        var optionsBtn = new Button { Text = "Options", Width = 220, Height = 40 };
+        optionsBtn.Click += (_, _) => ChangeScene(UIScene.OptionsMenu);
+        panel.AddChild(optionsBtn);
+
+        var secretBtn = new Button { Text = "Super Secret Settings", Width = 220, Height = 40 };
+        secretBtn.Click += (_, _) => ChangeScene(UIScene.SecretSettings);
+        panel.AddChild(secretBtn);
+
+        var mainMenuBtn = new Button { Text = "Quit to Main Menu", Width = 220, Height = 40 };
+        mainMenuBtn.Click += (_, _) => {ChangeScene(UIScene.StartMenu); GameStarted = false;};
+        panel.AddChild(mainMenuBtn);
+
+        SetButtonColors(panel, Color.DimGray);
+
+
+        return panel;
     }
 
     private FrameworkElement BuildOptionsMenu()
