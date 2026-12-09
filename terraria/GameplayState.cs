@@ -461,7 +461,7 @@ internal sealed class GameplayState : IDisposable
         }
         else
         {
-            background = _backgroundTextures[_worldHandler.BackgroundID];
+            background = _backgroundTextures[GetRenderView().Room.BackgroundId];
         }
         
         Rectangle tiledArea = new Rectangle(-background.Width, -(int)(background.Height / 2f), 5000, 5000);

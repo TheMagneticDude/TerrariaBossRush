@@ -48,6 +48,7 @@ public class RoomManager
     private int _currRoom;
 
     internal int CurrentStage => _currRoom + 1;
+    internal int BackgroundId => _roomBackgrounds[_currRoom];
     internal int Revision { get; private set; }
     internal void LoadStage(int stage)
     {
@@ -85,7 +86,6 @@ public class RoomManager
     {
         Revision++;
         RoomLoaded?.Invoke();
-        _worldHandler.SetBackground(_roomBackgrounds[_currRoom]);
         _blocks.Clear();
         _specialBlocks.Clear();
         _bossManager.Clear();
