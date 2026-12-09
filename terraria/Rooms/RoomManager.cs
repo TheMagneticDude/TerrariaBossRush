@@ -195,11 +195,11 @@ public class RoomManager
             ResetRoom();
         }
 #if DEBUG
-        else if (input.IsNewPress(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.NextRoom))
+        if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.NextRoom))
         {
             NextRoom();
         }
-        else if (input.IsNewPress(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.PreviousRoom))
+        if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.PreviousRoom))
         {
             PreviosRoom();
         }

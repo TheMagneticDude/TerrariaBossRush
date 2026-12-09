@@ -23,8 +23,13 @@ public abstract class AimedWeapon : Weapon
 
     protected virtual float SpriteAngleOffset => 0f;
     protected virtual Vector2 GripOrigin => new Vector2(Texture.Width / 2f, Texture.Height / 2f);
-    protected AimedWeapon(Texture2D texture, float duration, AttackDefinition attack = null)
-        : base(texture, duration, attack)
+    protected AimedWeapon(Texture2D texture, float duration, Func<AttackDefinition> attackProvider = null)
+    : base(texture, duration, attackProvider)
+    {
+    }
+
+    protected AimedWeapon(Texture2D texture, float duration, AttackDefinition attack)
+        : base(texture, duration, attack != null ? () => attack : null)
     {
     }
 
