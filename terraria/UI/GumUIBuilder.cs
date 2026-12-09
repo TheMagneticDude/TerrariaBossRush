@@ -321,6 +321,14 @@ internal static class GumUIBuilder
         weaponStatsBtn.Click += (_, _) => onOpenWeaponStats();
         panel.AddChild(weaponStatsBtn);
 
+         var difficultyBtn = new Button { Text = $"Difficulty: {GetDifficultyText()}", Width = 220, Height = 40 };
+        difficultyBtn.Click += (_, _) =>
+        {
+            ChangeDifficulty();
+            difficultyBtn.Text = $"Difficulty: {GetDifficultyText()}";
+        };
+        panel.AddChild(difficultyBtn);
+
         var backBtn = new Button { Text = "Back", Width = 380, Height = 40 };
         backBtn.Click += (_, _) => onBack();
         panel.AddChild(backBtn);

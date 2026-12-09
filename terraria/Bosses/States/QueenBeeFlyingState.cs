@@ -2,6 +2,8 @@ using System;
 
 using Microsoft.Xna.Framework;
 
+using terraria.Combat;
+
 namespace terraria.Bosses.States;
 
 public class QueenBeeFlyingState: IBossState
@@ -30,7 +32,7 @@ public class QueenBeeFlyingState: IBossState
         //timer to test states
         _queenBee.RunToPosition(_queenBee.TargetPos);//target player
 
-        if (_timer >= 1)
+        if (_timer >= TerrariaStats.ScaleCooldown(1.0f))
         {
             _queenBee.ChangeState(new QueenBeeStingerState(_queenBee));
         }

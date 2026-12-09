@@ -2,12 +2,17 @@ using System;
 
 using Microsoft.Xna.Framework;
 
+using terraria.Combat;
+
 namespace terraria.Bosses.States;
 
 public class CthulhuAggroState: IBossState
 {
     private EyeOfCthulhu _eye;
     private float _timer;
+
+    private const float BaseDuration = 1.0f;
+    private const float BaseMoveSpeed = 100f;
 
     public CthulhuAggroState(EyeOfCthulhu eye)
     {
@@ -27,9 +32,12 @@ public class CthulhuAggroState: IBossState
 
         _timer += elapsed;
 
-        _eye.Position += new Vector2(-100 * elapsed, 0);
+        float moveSpeed = BaseMoveSpeed * TerrariaStats.BossMoveSpeedMultiplier;
 
-        if (_timer >= 1)
+        _eye.Position += new Vector2(-moveSpeed * elapsed, 0);
+
+        
+        if (_timer >= TerrariaStats.ScaleCooldown(1.0f))
         {
             _eye.ChangeState(new CthulhuNormalState(_eye));
         }

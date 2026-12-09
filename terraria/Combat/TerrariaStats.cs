@@ -52,6 +52,16 @@ public static class TerrariaStats
     public static AttackDefinition FireBow { get; private set; }
     public static AttackDefinition FrostStaff { get; private set; }
 
+
+
+    //boss AI aggression adjusters
+    public static float BossMoveSpeedMultiplier { get; private set; } = 1.0f;
+    public static float BossChargeSpeedMultiplier { get; private set; } = 1.0f;
+    public static float BossCooldownMultiplier { get; private set; } = 1.0f;
+    public static float BossProjectileSpeedMultiplier { get; private set; } = 1.0f;
+
+
+
     static TerrariaStats()
     {
         ApplyDifficulty();
@@ -125,7 +135,42 @@ public static class TerrariaStats
             new StatusEffectDefinition(StatusEffectType.Burning, 3f, 4f * weaponDamageMult));
         FrostStaff = new(Scale(BaseFrostStaffDamage, weaponDamageMult),
             new StatusEffectDefinition(StatusEffectType.Slow, 3f, 0.5f));
+
+
+        BossMoveSpeedMultiplier = Difficulty switch
+    {
+        0 => 0.80f, 
+        1 => 1.00f, 
+        2 => 1.30f, 
+        _ => 1.00f
+    };
+
+    BossChargeSpeedMultiplier = Difficulty switch
+    {
+        0 => 0.75f, 
+        1 => 1.00f, 
+        2 => 1.40f, 
+        _ => 1.00f
+    };
+
+    BossCooldownMultiplier = Difficulty switch
+    {
+        0 => 1.35f, 
+        1 => 1.00f, 
+        2 => 0.65f, 
+        _ => 1.00f
+    };
+
+    BossProjectileSpeedMultiplier = Difficulty switch
+    {
+        0 => 0.80f,
+        1 => 1.00f,
+        2 => 1.30f,
+        _ => 1.00f
+    };
     }
+
+    public static float ScaleCooldown(float baseSeconds) => baseSeconds * BossCooldownMultiplier;
 
     public static void ResetDefaults()
     {
