@@ -4,7 +4,6 @@ using System.IO;
 using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Media;
 using Microsoft.Xna.Framework.Content;
 using MonoGameLibrary.Input;
@@ -187,7 +186,7 @@ internal sealed class GameplayState : IDisposable
 
         if (canOpenInventory)
         {
-            if (_inputManager.Keyboard.WasKeyJustPressed(Keys.I))
+            if (_p1Input.IsNewPress(KeyAction.ToggleInventory))
             {
                 _inventoryUI.Toggle();
             }
