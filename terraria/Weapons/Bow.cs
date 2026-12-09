@@ -11,7 +11,7 @@ public sealed class Bow : ProjectileWeapon
         Texture2D projectileTexture,
         ProjectileManager projectiles,
         AttackDefinition attack = null)
-        : base(texture, projectileTexture, projectiles, attack ?? TerrariaStats.WoodenBow,
+        : base(texture, projectileTexture, projectiles, attackProvider : () => TerrariaStats.WoodenBow,
             attackDuration: 0.4f, projectileSpeed: 650f, spawnOffset: 18f)
     {
     }

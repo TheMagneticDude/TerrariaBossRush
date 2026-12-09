@@ -41,7 +41,7 @@ internal sealed class CoopMatch
     public bool Complete { get; private set; }
 
     public CoopMatch(MultiplayerRole role, CoopExchange exchange, ContentManager content, InputManager inputs,
-        PlayerInput localInput, Vector2 previousCameraPosition)
+        PlayerInput localInput, Vector2 previousCameraPosition, WorldHandler worldhandler)
     {
         _role = role;
         _exchange = exchange;
@@ -52,7 +52,7 @@ internal sealed class CoopMatch
 
         Host = PlayerFactory.Create(content, role == MultiplayerRole.Host ? localInput : new PlayerInput(inputs), Projectiles);
         Guest = PlayerFactory.Create(content, _guestInput, Projectiles);
-        Room = new RoomManager(new RoomFactory(Host, Projectiles), Bosses, Host, Guest);
+        Room = new RoomManager(new RoomFactory(Host, Projectiles), Bosses, Host, Guest, worldhandler);
         _combat = new CombatManager(Projectiles);
         Room.RoomLoaded += _combat.Clear;
         Room.LoadCurrentRoom();

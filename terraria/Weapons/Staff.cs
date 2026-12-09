@@ -15,7 +15,7 @@ public sealed class Staff : ProjectileWeapon, IManaWeapon
         Texture2D projectileTexture,
         ProjectileManager projectiles,
         AttackDefinition attack = null)
-        : base(texture, projectileTexture, projectiles, attack ?? TerrariaStats.AmethystStaff,
+        : base(texture, projectileTexture, projectiles, attack != null ? () => attack : () => TerrariaStats.AmethystStaff,
             attackDuration: 0.55f, projectileSpeed: 450f, spawnOffset: 22f)
     {
     }

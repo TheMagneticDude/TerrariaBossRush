@@ -80,7 +80,7 @@ internal sealed class GameplayState : IDisposable
         _inputManager = new InputManager();
         _p1Input = new PlayerInput(_inputManager);
     }
-
+ 
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice, Game game, Action onExitGame)
     {
         _content = content;
@@ -148,7 +148,7 @@ internal sealed class GameplayState : IDisposable
 
     private void InitializeRooms()
     {
-        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1, _secondPlayer);
+        _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1, _secondPlayer, _worldHandler);
         _combatManager = new CombatManager(_projectileManager);
         _roomManager.RoomLoaded += _combatManager.Clear;
         _roomManager.LoadCurrentRoom();
@@ -286,7 +286,7 @@ internal sealed class GameplayState : IDisposable
         var projectiles = new ProjectileManager();
         var player = PlayerFactory.Create(_content, _p1Input, projectiles);
         var bosses = new BossManager();
-        var room = new RoomManager(new RoomFactory(player, projectiles), bosses, player);
+        var room = new RoomManager(new RoomFactory(player, projectiles), bosses, player, _worldHandler);
         var combat = new CombatManager(projectiles);
         room.RoomLoaded += combat.Clear;
 
@@ -383,7 +383,7 @@ internal sealed class GameplayState : IDisposable
         }
 
         _coopWorld = new CoopMatch(role, _multiplayerSession.Coop, _content, _inputManager, _p1Input,
-            _worldHandler.CameraPosition);
+            _worldHandler.CameraPosition, _worldHandler);
         _worldHandler.CameraPosition = _coopWorld.LocalPlayer.Position;
         _gumUIManager.ChangeScene(UIScene.Playing);
         _gumUIManager.GameStarted = true;
@@ -412,7 +412,7 @@ internal sealed class GameplayState : IDisposable
                 samplerState: SamplerState.PointClamp,
                 transformMatrix: _worldHandler.GetTransformMatrix());
 
-            view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
+            
             view.FirstPlayer.Draw(spriteBatch);
             view.SecondPlayer?.Draw(spriteBatch);
             if (_coopWorld is { } coop)
@@ -420,6 +420,9 @@ internal sealed class GameplayState : IDisposable
             else
                 view.Projectiles?.Draw(spriteBatch);
             view.Room.Draw(spriteBatch);
+
+            //draw bosses last
+            view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
 
             spriteBatch.End();
 

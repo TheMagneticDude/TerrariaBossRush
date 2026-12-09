@@ -48,76 +48,95 @@ public class MeshGenerator
 
         HashSet<Vector2> mergedHorizontally = new HashSet<Vector2>();//tracks blocks already merged horizontally so vertical pass doesent need to scan them
         HashSet<Vector2> mergedVertically = new HashSet<Vector2>();
-        
 
         //Horizontal pass       
-        for (int i = 0; i < blockList.Count; i++)
-        {
-            Vector2 startPos = blockList[i].Position;
+        
 
-            bool hasBlockOnTop = occupiedPositions.Contains(new Vector2(startPos.X, startPos.Y - BlockSize));
-            if (mergedHorizontally.Contains(startPos) || hasBlockOnTop)
+        foreach (Vector2 pos in occupiedPositions)
+        {
+            bool hasBlockOnTop = occupiedPositions.Contains(new Vector2(pos.X, pos.Y - BlockSize));
+            bool hasBlockBelow = occupiedPositions.Contains(new Vector2(pos.X, pos.Y + BlockSize));
+            if (mergedHorizontally.Contains(pos) || (hasBlockOnTop && hasBlockBelow))
             {
                 continue;
             }
 
-            int runLength = 1;
-            bool nextExists = true;
-            bool nextHasBlockOnTop = false;
+            Vector2 startPos = pos;
+            while (occupiedPositions.Contains(new Vector2(startPos.X - BlockSize, startPos.Y)) &&
+                !mergedHorizontally.Contains(new Vector2(startPos.X - BlockSize, startPos.Y)) &&
+                (!occupiedPositions.Contains(new Vector2(startPos.X - BlockSize, startPos.Y - BlockSize)) ||
+                    !occupiedPositions.Contains(new Vector2(startPos.X - BlockSize, startPos.Y + BlockSize))))
+            {
+                startPos.X -= BlockSize;
+            }
 
-            while (nextExists && !nextHasBlockOnTop)
+            int runLength = 1;
+            while (true)
             {
                 Vector2 nextPos = new Vector2(startPos.X + (runLength * BlockSize), startPos.Y);
-                nextExists = occupiedPositions.Contains(nextPos);
-                nextHasBlockOnTop = occupiedPositions.Contains(new Vector2(nextPos.X, nextPos.Y - BlockSize));
+                bool nextExists = occupiedPositions.Contains(nextPos) && !mergedHorizontally.Contains(nextPos);
+                bool nextExposed = !occupiedPositions.Contains(new Vector2(nextPos.X, nextPos.Y - BlockSize)) ||
+                                !occupiedPositions.Contains(new Vector2(nextPos.X, nextPos.Y + BlockSize));
 
-                if (nextExists && !nextHasBlockOnTop)
+                if (nextExists && nextExposed)
                 {
                     runLength++;
                 }
+                else
+                {
+                    break;
+                }
             }
 
-
-            // all blocks in this strip have been merged
             for (int k = 0; k < runLength; k++)
             {
                 mergedHorizontally.Add(new Vector2(startPos.X + (k * BlockSize), startPos.Y));
             }
 
-            WorldMesh.Add(new CollisionSurface(new Vector2((int)startPos.X,(int)startPos.Y), runLength * BlockSize, false));
+            WorldMesh.Add(new CollisionSurface(new Vector2((int)startPos.X, (int)startPos.Y), runLength * BlockSize, false));
         }
 
-
-
-        //remaining vertical pass
-        int j = 0;
-        while (j < blockList.Count)
+        // vertical pass
+        foreach (Vector2 pos in occupiedPositions)
         {
-            Vector2 startPos = blockList[j].Position;
-
-            // sip if already scanned by the horizontal pass
-            if (mergedHorizontally.Contains(startPos))
+            bool hasExposedSide = !occupiedPositions.Contains(new Vector2(pos.X - BlockSize, pos.Y)) ||
+                                !occupiedPositions.Contains(new Vector2(pos.X + BlockSize, pos.Y));
+            if (mergedHorizontally.Contains(pos) || mergedVertically.Contains(pos) || !hasExposedSide)
             {
-                j++;
                 continue;
             }
 
-            bool hasExposedSide = !occupiedPositions.Contains(new Vector2(startPos.X - BlockSize, startPos.Y)) || !occupiedPositions.Contains(new Vector2(startPos.X + BlockSize, startPos.Y));//check both sides
-            if (!hasExposedSide)
+            Vector2 startPos = pos;
+            while (true)
             {
-                j++;
-                continue;
+                Vector2 abovePos = new Vector2(startPos.X, startPos.Y - BlockSize);
+                bool aboveHasExposedSide = !occupiedPositions.Contains(new Vector2(abovePos.X - BlockSize, abovePos.Y)) ||
+                                        !occupiedPositions.Contains(new Vector2(abovePos.X + BlockSize, abovePos.Y));
+
+                if (occupiedPositions.Contains(abovePos) &&
+                    !mergedHorizontally.Contains(abovePos) &&
+                    !mergedVertically.Contains(abovePos) &&
+                    aboveHasExposedSide)
+                {
+                    startPos = abovePos;
+                }
+                else
+                {
+                    break;
+                }
             }
 
             int runHeight = 1;
-            while (j + runHeight < blockList.Count)
+            while (true)
             {
-                Vector2 nextPos = blockList[j + runHeight].Position;
-                Vector2 expectedPos = new Vector2(startPos.X, startPos.Y + (runHeight * BlockSize));
+                Vector2 nextPos = new Vector2(startPos.X, startPos.Y + (runHeight * BlockSize));
+                bool nextHasExposedSide = !occupiedPositions.Contains(new Vector2(nextPos.X - BlockSize, nextPos.Y)) ||
+                                        !occupiedPositions.Contains(new Vector2(nextPos.X + BlockSize, nextPos.Y));
 
-                bool nextHasExposedSide = !occupiedPositions.Contains(new Vector2(nextPos.X - BlockSize, nextPos.Y)) || !occupiedPositions.Contains(new Vector2(nextPos.X + BlockSize, nextPos.Y));
-
-                if (nextPos == expectedPos && !mergedHorizontally.Contains(nextPos) && nextHasExposedSide)
+                if (occupiedPositions.Contains(nextPos) &&
+                    !mergedHorizontally.Contains(nextPos) &&
+                    !mergedVertically.Contains(nextPos) &&
+                    nextHasExposedSide)
                 {
                     runHeight++;
                 }
@@ -127,14 +146,14 @@ public class MeshGenerator
                 }
             }
 
+            for (int k = 0; k < runHeight; k++)
+            {
+                mergedVertically.Add(new Vector2(startPos.X, startPos.Y + (k * BlockSize)));
+            }
 
-            WorldMesh.Add(new CollisionSurface(new Vector2((int)startPos.X,(int)startPos.Y), runHeight * BlockSize, true));
-
-            j += runHeight;
+            WorldMesh.Add(new CollisionSurface(new Vector2((int)startPos.X, (int)startPos.Y), runHeight * BlockSize, true));
         }
 
-
     }
-
     
 }

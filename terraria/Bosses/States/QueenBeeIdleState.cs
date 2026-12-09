@@ -2,6 +2,8 @@ using System;
 
 using Microsoft.Xna.Framework;
 
+using terraria.Combat;
+
 namespace terraria.Bosses.States;
 
 public class QueenBeeIdleState: IBossState
@@ -33,8 +35,8 @@ public class QueenBeeIdleState: IBossState
     private void idleTargeter()
     {
         idleTarget = _queenBee.TargetPos;
-        idleTarget.X += (30 + random.Next(150)) * _dashDir;
-        idleTarget.Y -= 250 - random.Next(80);
+        idleTarget.X += (30 + random.Next((int) TerrariaStats.ScaleCooldown(150f))) * _dashDir;
+        idleTarget.Y -= 250 - random.Next((int) TerrariaStats.ScaleCooldown(80));
         _movementTimer = 0;
         _dashDir *= -1;
     }
@@ -51,14 +53,14 @@ public class QueenBeeIdleState: IBossState
         _queenBee.RunToPosition(idleTarget);
             
 
-        if (_movementTimer >= 250)
+        if (_movementTimer >= TerrariaStats.ScaleCooldown(250f))
         {
             idleTargeter();
             // _queenBee.Velocity /= 2;
         }
 
         //timer to test states
-        if (_timer >= 3)
+        if (_timer >= TerrariaStats.ScaleCooldown(3.0f))
         {
             _queenBee.ChangeState(new QueenBeeFlyingState(_queenBee));
         }

@@ -56,7 +56,7 @@ public class Slime: IBoss, IAuthoredCombatHitbox
     private AnimatedSprite _sprite;
 
     private TextureAtlas _atlas;
-    private uint _movementSpeed = 5 + (uint) random.Next(5);
+    private uint _movementSpeed = 5 + (uint) random.Next((int) (5 * TerrariaStats.BossMoveSpeedMultiplier));
 
     
 
@@ -181,7 +181,7 @@ public class Slime: IBoss, IAuthoredCombatHitbox
         _timer += (float)gameTime.ElapsedGameTime.TotalSeconds;
         if (IsGrounded)
         {
-            if (_timer >= 2f)
+            if (_timer >= TerrariaStats.ScaleCooldown(2.0f))
             {
                 HandleHorizontalMovement();
                 Velocity = new Vector2(Velocity.X, _jumpStrength);

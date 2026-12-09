@@ -197,7 +197,7 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
         {
             direction.Normalize();
 
-            float accelerationForce = 5f; 
+            float accelerationForce = 5f * TerrariaStats.BossMoveSpeedMultiplier; 
             Velocity = direction * accelerationForce;
         }
         else
@@ -213,7 +213,7 @@ public class EyeOfCthulhu : IBoss, IAuthoredCombatHitbox
         Vector2 direction = TargetPosition - Position;
         
         direction.Normalize(); 
-        Velocity = direction * _movementSpeed;
+        Velocity = direction * _movementSpeed * TerrariaStats.BossChargeSpeedMultiplier;
         
     }
 

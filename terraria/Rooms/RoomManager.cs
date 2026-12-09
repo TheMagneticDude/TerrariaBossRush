@@ -22,6 +22,8 @@ public class RoomManager
     private readonly List<IBlock> _blocks;
     private List<SpecialBlock> _specialBlocks;
     private readonly BossManager _bossManager;
+    private readonly WorldHandler _worldHandler;
+    private readonly IPlayer _player;
     private readonly IPlayer[] _players;
 
     public readonly MeshGenerator _meshGenerator;
@@ -63,17 +65,19 @@ public class RoomManager
         _bossManager.Bosses.Count > 0 &&
         _bossManager.CurrentHealth == 0;
 
-    public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player)
-        : this(roomFactory, bossManager, player, null)
+    public RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, WorldHandler worldhandler)
+        : this(roomFactory, bossManager, player, null, worldhandler)
     {
     }
 
-    internal RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, IPlayer secondPlayer)
+    internal RoomManager(RoomFactory roomFactory, BossManager bossManager, IPlayer player, IPlayer secondPlayer, WorldHandler worldHandler)
     {
         _roomFactory = roomFactory;
         _blocks = new List<IBlock>();
         _specialBlocks = _blocks.OfType<SpecialBlock>().ToList<SpecialBlock>();
         _bossManager = bossManager;
+        _player = player;
+        _worldHandler = worldHandler;
         _players = secondPlayer is null ? [player] : [player, secondPlayer];
         _currRoom = 0;
         _meshGenerator = new MeshGenerator(player, _specialBlocks);
@@ -86,6 +90,7 @@ public class RoomManager
     {
         Revision++;
         RoomLoaded?.Invoke();
+        _worldHandler.SetBackground(_roomBackgrounds[_currRoom]);
         _blocks.Clear();
         _specialBlocks.Clear();
         _bossManager.Clear();
@@ -170,6 +175,7 @@ public class RoomManager
         if (DEBUG.ShowHitboxes)
         {
             _collisionHandler.DEBUGHitbox(spriteBatch, _meshGenerator.WorldMesh);
+            _collisionHandler.DEBUGVoid(spriteBatch, _worldHandler.GetTransformMatrix());
         }
     }
 
@@ -190,11 +196,11 @@ public class RoomManager
             ResetRoom();
         }
 #if DEBUG
-        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.NextRoom))
+        if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.NextRoom))
         {
             NextRoom();
         }
-        else if (DEBUG.ShowHitboxes && input.IsNewPress(KeyAction.PreviousRoom))
+        if (input.IsPressed(KeyAction.TriggerDebug) && input.IsNewPress(KeyAction.PreviousRoom))
         {
             PreviosRoom();
         }

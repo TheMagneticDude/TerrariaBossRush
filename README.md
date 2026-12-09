@@ -13,6 +13,8 @@ Github page: [CSE3902](https://github.com/TheMagneticDude/TerrariaBossRush.git)
 
 This program uses MonoGame framework and C# to create a 2D boss-rush game inspired by Terraria. The goal is to defeat a series of bosses with different weapons, items, and movement abilities. The game includes multiple bosses, player movement and attacking, and a hotbar system with usable items and weapons.
 
+As of Sprint 4, many different weapons have been added including a yoyo, a whip, two bows (one a flame bow), and two staffs which are magic weapons with different effects. The health bar and mana bar have been implemented along with updated UI for the hot bar and scrolling capabilities. A mana system has been implemented which works alongside the magic weapons. Mana and swiftness potions have been added along with UI for potion cooldowns and UI to show which buffs are active. Basic UI for health bars for bosses has been implemented too. There is now a starting game menu with options to start, resume, and quit the game along with an options section where you can rebind the keys.
+
 ## Default Game Controls
 
 | Action | Keyboard / Mouse |

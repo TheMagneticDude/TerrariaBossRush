@@ -18,11 +18,11 @@ public abstract class ProjectileWeapon : AimedWeapon
         Texture2D texture,
         Texture2D projectileTexture,
         ProjectileManager projectiles,
-        AttackDefinition attack,
+        Func<AttackDefinition> attackProvider,
         float attackDuration,
         float projectileSpeed,
         float spawnOffset)
-        : base(texture, attackDuration, attack)
+        : base(texture, attackDuration, attackProvider)
     {
         _projectiles = projectiles ?? throw new ArgumentNullException(nameof(projectiles));
         ProjectileTexture = projectileTexture;

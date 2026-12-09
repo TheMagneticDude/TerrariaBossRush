@@ -2,6 +2,8 @@ using System;
 
 using Microsoft.Xna.Framework;
 
+using terraria.Combat;
+
 namespace terraria.Bosses.States;
 
 public class CthulhuNormalState: IBossState
@@ -52,7 +54,7 @@ public class CthulhuNormalState: IBossState
             idleTargeter();
         }
 
-        if (_timer >= 5)
+        if (_timer >= TerrariaStats.ScaleCooldown(5.0f))
         {
             _eye.HandleAttack(gameTime);
             _eye.ChangeState(new CthulhuAggroState(_eye));

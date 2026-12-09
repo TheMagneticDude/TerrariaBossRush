@@ -11,7 +11,7 @@ public sealed class Dagger : ProjectileWeapon
     protected override Vector2 GripOrigin => new Vector2(Texture.Width / 2f, Texture.Height - 4);
 
     public Dagger(Texture2D texture, ProjectileManager projectiles)
-        : base(texture, texture, projectiles, TerrariaStats.MagicDagger,
+        : base(texture, texture, projectiles, attackProvider: () => TerrariaStats.MagicDagger,
             attackDuration: 0.25f, projectileSpeed: 500f, spawnOffset: 18f)
     {
     }

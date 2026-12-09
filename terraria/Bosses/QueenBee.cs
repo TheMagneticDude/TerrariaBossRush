@@ -198,7 +198,7 @@ public class QueenBee : IBoss, IAuthoredCombatHitbox
         {
             direction.Normalize();
 
-            float accelerationForce = 0.5f; 
+            float accelerationForce = 0.5f * TerrariaStats.BossMoveSpeedMultiplier; 
             Acceleration = direction * accelerationForce;
         }
         else
