@@ -18,7 +18,7 @@ namespace terraria
         //World movement vars
         public static float FollowSpeed = 0.78f;//between (0.70f - 0.85f)
         public static float MaxCameraDistance = 600f;
-        public static float VoidHeight = 800f; //void layer where anything below gets teleported to the sky
+        public static float VoidHeight = 1000f; //void layer where anything below gets teleported to the sky
         //Movement vars
         public static float Gravity = 0.98f;//acceleration
         //difficulty
@@ -28,7 +28,7 @@ namespace terraria
         {
             FollowSpeed = 0.78f;
             Gravity = 0.98f;
-            VoidHeight = 800f;
+            VoidHeight = 1000f;
         }
 
         //player enums

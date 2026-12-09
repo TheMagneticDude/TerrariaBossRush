@@ -409,7 +409,7 @@ internal sealed class GameplayState : IDisposable
                 samplerState: SamplerState.PointClamp,
                 transformMatrix: _worldHandler.GetTransformMatrix());
 
-            view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
+            
             view.FirstPlayer.Draw(spriteBatch);
             view.SecondPlayer?.Draw(spriteBatch);
             if (_coopWorld is { } coop)
@@ -417,6 +417,9 @@ internal sealed class GameplayState : IDisposable
             else
                 view.Projectiles?.Draw(spriteBatch);
             view.Room.Draw(spriteBatch);
+
+            //draw bosses last
+            view.Bosses.DrawAll(spriteBatch, _statusEffectVisuals);
 
             spriteBatch.End();
 
