@@ -9,11 +9,11 @@ internal sealed class RaceSnapshotExchange(string username) : ISnapshotExchange
 {
     private RaceSnapshot _local = new(username);
     private RaceSnapshot _remote;
-    private long _hostClockOffset;
+    private long _clockOffset;
 
     public static long ClockTicks => Stopwatch.GetElapsedTime(0, Stopwatch.GetTimestamp()).Ticks;
-    public long HostClockOffset => Interlocked.Read(ref _hostClockOffset);
-    public void SetHostClockOffset(long offset) => Interlocked.Exchange(ref _hostClockOffset, offset);
+    public long ClockOffset => Interlocked.Read(ref _clockOffset);
+    public void SetClockOffset(long offset) => Interlocked.Exchange(ref _clockOffset, offset);
     public RaceSnapshot Local => Volatile.Read(ref _local);
     public RaceSnapshot Remote => Volatile.Read(ref _remote);
 

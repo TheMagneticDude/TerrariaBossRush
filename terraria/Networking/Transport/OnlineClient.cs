@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
@@ -8,11 +9,11 @@ using BossRush.Online;
 
 namespace terraria.Networking;
 
-internal sealed class OnlineCoopException(string message) : IOException(message);
+internal sealed class OnlineRelayException(string message) : IOException(message);
 
-internal static class OnlineCoopClient
+internal static class OnlineClient
 {
-    public static async Task RunAsync(string code, CoopExchange exchange, Action<string> onCode,
+    public static async Task RunAsync(string code, ISnapshotExchange exchange, Action<string> onCode,
         TaskCompletionSource ready, CancellationToken token)
     {
         var options = OnlineRelayOptions.Read();
@@ -28,15 +29,22 @@ internal static class OnlineCoopClient
             try
             {
                 await socket.ConnectAsync(options.Endpoint, connecting.Token).ConfigureAwait(false);
-                await RelayProtocol.WriteAsync(socket, code == null ? "HOST" : $"JOIN {code}", connecting.Token)
+                string mode = "";
+                if (exchange is RaceSnapshotExchange race)
+                {
+                    await SynchronizeRaceClockAsync(socket, race, connecting.Token).ConfigureAwait(false);
+                    mode = " VS";
+                }
+
+                await RelayProtocol.WriteAsync(socket, code == null ? $"HOST{mode}" : $"JOIN{mode} {code}", connecting.Token)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && ex is WebSocketException or OperationCanceledException)
             {
-                throw new OnlineCoopException(socket.HttpStatusCode switch
+                throw new OnlineRelayException(socket.HttpStatusCode switch
                 {
-                    HttpStatusCode.UpgradeRequired => "Online Co-op requires a game build compatible with the online relay.",
-                    HttpStatusCode.Unauthorized => "Online Co-op requires a valid playtest key for this relay.",
+                    HttpStatusCode.UpgradeRequired => "Online play requires a game build compatible with the online relay.",
+                    HttpStatusCode.Unauthorized => "Online play requires a valid playtest key for this relay.",
                     HttpStatusCode.TooManyRequests => "The online relay is busy. Try again shortly.",
                     _ => "Could not reach the online relay."
                 });
@@ -77,7 +85,24 @@ internal static class OnlineCoopClient
         }
     }
 
-    private static async Task ReceiveAsync(ClientWebSocket socket, CoopExchange exchange, Action<string> onCode,
+    private static async Task SynchronizeRaceClockAsync(ClientWebSocket socket, RaceSnapshotExchange race,
+        CancellationToken token)
+    {
+        long sent = RaceSnapshotExchange.ClockTicks;
+        await RelayProtocol.WriteAsync(socket, "CLOCK", token).ConfigureAwait(false);
+        var buffer = new byte[RelayProtocol.MaxMessageBytes + 1];
+        string reply = await RelayProtocol.ReadAsync(socket, buffer, token).ConfigureAwait(false);
+        long received = RaceSnapshotExchange.ClockTicks;
+        if (reply == "ERROR MALFORMED")
+            throw new OnlineRelayException("This relay needs an update to support Online VS.");
+        if (reply == null || !reply.StartsWith("CLOCK ", StringComparison.Ordinal) ||
+            !long.TryParse(reply.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out long relayClock))
+            throw new OnlineRelayException("Could not synchronize the Online VS race clock.");
+
+        race.SetClockOffset(relayClock - (sent + (received - sent) / 2));
+    }
+
+    private static async Task ReceiveAsync(ClientWebSocket socket, ISnapshotExchange exchange, Action<string> onCode,
         TaskCompletionSource ready, CancellationToken token)
     {
         var buffer = new byte[RelayProtocol.MaxMessageBytes + 1];
@@ -92,7 +117,7 @@ internal static class OnlineCoopClient
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                throw new OnlineCoopException("The online relay stopped responding.");
+                throw new OnlineRelayException("The online relay stopped responding.");
             }
 
             if (message == null)
@@ -102,17 +127,25 @@ internal static class OnlineCoopClient
             else if (message == "PONG")
                 continue;
             else if (message.StartsWith("ERROR ", StringComparison.Ordinal))
-                throw new OnlineCoopException(ErrorMessage(message[6..]));
+                throw new OnlineRelayException(ErrorMessage(message[6..]));
             else if (message.StartsWith("CODE ", StringComparison.Ordinal) && RelayProtocol.IsCode(message[5..]))
                 onCode(message[5..]);
             else if (ready.Task.IsCompletedSuccessfully)
+            {
+                if (exchange is RaceSnapshotExchange)
+                {
+                    if (!message.StartsWith("race ", StringComparison.Ordinal))
+                        throw new OnlineRelayException("The relay sent an unexpected race message.");
+                    message = message[5..];
+                }
                 exchange.Receive(message);
+            }
             else
-                throw new OnlineCoopException("The relay sent an unexpected response.");
+                throw new OnlineRelayException("The relay sent an unexpected response.");
         }
     }
 
-    private static async Task SendAsync(ClientWebSocket socket, CoopExchange exchange, Task ready, CancellationToken token)
+    private static async Task SendAsync(ClientWebSocket socket, ISnapshotExchange exchange, Task ready, CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(33));
         long lastPing = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -127,7 +160,10 @@ internal static class OnlineCoopClient
             }
             else if (ready.IsCompletedSuccessfully)
             {
-                await RelayProtocol.WriteAsync(socket, exchange.FormatLocal(), timeout.Token).ConfigureAwait(false);
+                string snapshot = exchange.FormatLocal();
+                if (exchange is RaceSnapshotExchange)
+                    snapshot = "race " + snapshot;
+                await RelayProtocol.WriteAsync(socket, snapshot, timeout.Token).ConfigureAwait(false);
             }
         }
     }
@@ -136,6 +172,7 @@ internal static class OnlineCoopClient
     {
         "INVALID_CODE" => "Enter a valid six-character lobby code.",
         "NOT_FOUND" => "No online lobby was found for that code.",
+        "WRONG_MODE" => "That lobby is for a different game mode. Check whether the host selected Co-op or VS.",
         "FULL" => "That online lobby already has two players.",
         "CAPACITY" => "The relay has reached its lobby limit. Try again shortly.",
         "RATE" => "The relay is receiving too many requests. Try again shortly.",

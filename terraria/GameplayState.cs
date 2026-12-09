@@ -274,7 +274,7 @@ internal sealed class GameplayState : IDisposable
         if (_multiplayerSession.RemoteRace is not { } remote)
             return;
 
-        var race = _raceWorld ?? BeginRace(new RaceMatch(role, local, _multiplayerSession.RaceHostClockOffset));
+        var race = _raceWorld ?? BeginRace(new RaceMatch(role, local, _multiplayerSession.RaceClockOffset));
         race.Match.Advance(remote);
         if (race.Match.Local.State == RaceState.Running && !_gumUIManager.IsGamePaused)
         {

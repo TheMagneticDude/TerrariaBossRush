@@ -48,7 +48,11 @@ internal sealed class MultiplayerSession : IDisposable
 
     public void HostOnline() => StartOnline(null);
 
-    public void JoinOnline(string input)
+    public void JoinOnline(string input) => JoinOnline(input, null);
+    public void HostOnlineRace(string username) => StartOnline(null, username);
+    public void JoinOnlineRace(string username, string code) => JoinOnline(code, username);
+
+    private void JoinOnline(string input, string username)
     {
         if (_attempt != null)
             return;
@@ -60,10 +64,10 @@ internal sealed class MultiplayerSession : IDisposable
             return;
         }
 
-        StartOnline(code);
+        StartOnline(code, username);
     }
 
-    private void StartOnline(string code)
+    private void StartOnline(string code, string username = null)
     {
         if (_attempt != null)
             return;
@@ -71,12 +75,12 @@ internal sealed class MultiplayerSession : IDisposable
         StatusText = code == null ? "Creating online lobby..." : $"Joining online lobby {code}...";
         var cancellation = new CancellationTokenSource();
         var handshake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var exchange = new CoopExchange(code == null ? MultiplayerRole.Host : MultiplayerRole.Guest);
+        var role = code == null ? MultiplayerRole.Host : MultiplayerRole.Guest;
+        ISnapshotExchange exchange = username == null ? new CoopExchange(role) : new RaceSnapshotExchange(username);
         var lobby = new OnlineLobby();
-        Task connection = Task.Run(() => OnlineCoopClient.RunAsync(code, exchange,
+        Task connection = Task.Run(() => OnlineClient.RunAsync(code, exchange,
             value => Volatile.Write(ref lobby.Code, value), handshake, cancellation.Token));
-        _attempt = new ConnectionAttempt(code == null ? MultiplayerRole.Host : MultiplayerRole.Guest,
-            cancellation, connection, handshake.Task, exchange, lobby);
+        _attempt = new ConnectionAttempt(role, cancellation, connection, handshake.Task, exchange, lobby);
     }
 
     public void HostRace(string username) => Start(MultiplayerRole.Host, MultiplayerMode.Versus, username);
@@ -144,7 +148,7 @@ internal sealed class MultiplayerSession : IDisposable
             {
                 StatusText = attempt.Connection.Exception?.GetBaseException() switch
                 {
-                    OnlineCoopException onlineError => onlineError.Message,
+                    OnlineRelayException onlineError => onlineError.Message,
                     LanConnectionException lanError => lanError.Message,
                     TimeoutException timeout => timeout.Message,
                     _ =>
@@ -183,7 +187,7 @@ internal sealed class MultiplayerSession : IDisposable
 
     public RaceSnapshot LocalRace => Race?.Local;
     public RaceSnapshot RemoteRace => Race?.Remote;
-    public long RaceHostClockOffset => Race?.HostClockOffset ?? 0;
+    public long RaceClockOffset => Race?.ClockOffset ?? 0;
     public void PublishRace(RaceSnapshot snapshot) => Race?.Publish(snapshot);
 
     public void Stop()
