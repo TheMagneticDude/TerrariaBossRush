@@ -76,13 +76,13 @@ public class BossFactory
             return new Slime(sprite, _slimeAtlas, target);
     }
 
-    public Slime CreateColoredSlime(Color c)
+    public Slime CreateColoredSlime(IEntity target, Color c)
     {
             AnimatedSprite sprite = _slimeAtlas.CreateAnimatedSprite("slime");
 
             sprite.CenterOrigin();
 
-            return new Slime(sprite, _slimeAtlas, c, TargetPlayer);
+            return new Slime(sprite, _slimeAtlas, c, target);
     }
 
 }

@@ -37,10 +37,16 @@ public sealed class WorldCollisionHandler
             e.Hitbox.Update(e.Position);
             return;
         }//eye and bee should be incorporeal and unaffected by collision
-       
+    
 
-
-       e.Hitbox.Update(e.Position);
+        if (e is IBoss)
+        {
+            ProcessBossCollisions(e, worldMesh, movementMultiplier);
+            return;
+        }
+        
+        
+        e.Hitbox.Update(e.Position);
         Rectangle startBounds = e.Hitbox.BoundingBox;
 
         //process projected x collision first
@@ -88,6 +94,86 @@ public sealed class WorldCollisionHandler
         if (e is IPlayer player)
         {
             UpdatePlayerGroundContact(player, worldMesh);
+        }
+    }
+
+
+    private void ProcessBossCollisions(IEntity e, IReadOnlyList<CollisionSurface> worldMesh, float movementMultiplier)
+    {
+        //stop quantum tunneling slimes
+        Vector2 totalDisplacement = e.Velocity * movementMultiplier;
+        float maxAxisMove = Math.Max(Math.Abs(totalDisplacement.X), Math.Abs(totalDisplacement.Y));
+        float maxStepSize = BlockSize * 0.5f;
+        int steps = Math.Max(1, (int)Math.Ceiling(maxAxisMove / maxStepSize));
+
+        e.IsGrounded = false;
+
+        for (int step = 0; step < steps; step++)
+        {
+            Vector2 stepDisplacement = e.Velocity * movementMultiplier / steps;
+
+            e.Hitbox.Update(e.Position);
+            Rectangle startBounds = e.Hitbox.BoundingBox;
+
+            // 1. Projected X collision
+            e.Position = new Vector2(e.Position.X + stepDisplacement.X, e.Position.Y);
+            e.Hitbox.Update(e.Position);
+
+            for (int i = 0; i < worldMesh.Count; i++)
+            {
+                CollisionSurface surface = worldMesh[i];
+                Rectangle surfaceRect = surface.BoundingBox;
+                if (startBounds.Bottom <= surfaceRect.Top || startBounds.Top >= surfaceRect.Bottom)
+                    continue;
+
+                if (e.Hitbox.BoundingBox.Intersects(surfaceRect))
+                {
+                    ResolveXAxisCollision(e, surface, surfaceRect);
+                    e.Hitbox.Update(e.Position);
+                }
+            }
+
+            Rectangle postXBounds = e.Hitbox.BoundingBox;
+
+            // project Y collision
+            e.Position = new Vector2(e.Position.X, e.Position.Y + stepDisplacement.Y);
+            e.Hitbox.Update(e.Position);
+
+            for (int i = 0; i < worldMesh.Count; i++)
+            {
+                CollisionSurface surface = worldMesh[i];
+                Rectangle surfaceRect = surface.BoundingBox;
+                if (postXBounds.Right <= surfaceRect.Left || postXBounds.Left >= surfaceRect.Right)
+                    continue;
+
+                if (e.Hitbox.BoundingBox.Intersects(surfaceRect))
+                {
+                    ResolveYAxisCollision(e, surface, surfaceRect);
+                    e.Hitbox.Update(e.Position);
+                }
+            }
+        }
+
+        e.Hitbox.Update(e.Position);
+        for (int i = 0; i < worldMesh.Count; i++)
+        {
+            Rectangle surfaceRect = worldMesh[i].BoundingBox;
+            Rectangle bounds = e.Hitbox.BoundingBox;
+            if (!bounds.Intersects(surfaceRect))
+                continue;
+
+            int overlapX = Math.Min(bounds.Right, surfaceRect.Right) - Math.Max(bounds.Left, surfaceRect.Left);
+            int overlapY = Math.Min(bounds.Bottom, surfaceRect.Bottom) - Math.Max(bounds.Top, surfaceRect.Top);
+
+            if (overlapY <= overlapX)
+            {
+                ResolveYAxisCollision(e, worldMesh[i], surfaceRect);
+            }
+            else
+            {
+                ResolveXAxisCollision(e, worldMesh[i], surfaceRect);
+            }
+            e.Hitbox.Update(e.Position);
         }
     }
 
