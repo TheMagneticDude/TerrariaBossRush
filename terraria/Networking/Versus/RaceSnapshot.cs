@@ -19,7 +19,7 @@ internal enum RaceResult
 }
 
 internal sealed record RaceSnapshot(
-    string Username, long StartTimestamp = 0, long ElapsedTicks = 0,
+    string Username, long ElapsedTicks = 0,
     RaceState State = RaceState.Ready, int Stage = 1)
 {
     public bool IsTerminal => State is RaceState.Finished or RaceState.Died;
