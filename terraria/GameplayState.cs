@@ -382,7 +382,7 @@ internal sealed class GameplayState : IDisposable
         if (local.State == RaceState.Ready)
             return "Waiting for race start...";
         if (local.State == RaceState.Countdown)
-            return $"Starting in {Math.Max(1, Math.Ceiling(-elapsed.TotalSeconds))}";
+            return string.Empty;
 
         long ticks = elapsed.Ticks;
         bool opponentForfeited = race.OpponentDisconnected && !remote.IsTerminal;
@@ -390,18 +390,18 @@ internal sealed class GameplayState : IDisposable
         string status = $"{RaceLeaderboard.FormatTime(ticks)}   |   Boss room {local.Stage}/{race.Room.StageCount}" +
             $"\n{local.Username}: {DescribeRaceResult(local)}   |   {remote.Username}: {opponentStatus}";
 
-        string result = local.ResultAgainst(remote, race.OpponentDisconnected) switch
+        RaceResult outcome = local.ResultAgainst(remote, race.OpponentDisconnected);
+        string result = outcome switch
         {
             RaceResult.LocalWin => $"{local.Username} wins",
             RaceResult.RemoteWin => $"{remote.Username} wins",
             RaceResult.Tie => "Tie",
-            RaceResult.NoFinishers => "Neither player finished",
             _ => null
         };
 
         if (result != null)
             status += $"\n{result}   |   Esc for menu";
-        else if (local.IsTerminal)
+        else if (local.IsTerminal && outcome == RaceResult.Pending)
             status += "\nWaiting for opponent to finish...";
 
         return race.SaveFailed ? status + "\nCould not save leaderboard." : status;
@@ -481,7 +481,7 @@ internal sealed class GameplayState : IDisposable
             spriteBatch.End();
 
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            _uiManager.Draw(spriteBatch, view.LocalPlayer, view.Bosses, view.Overlay);
+            _uiManager.Draw(spriteBatch, view.LocalPlayer, view.Bosses, view.Overlay, view.Countdown);
             spriteBatch.End();
         }
 
@@ -490,12 +490,24 @@ internal sealed class GameplayState : IDisposable
 
     private readonly record struct RenderView(
         RoomManager Room, BossManager Bosses, Player FirstPlayer, Player SecondPlayer,
-        Player LocalPlayer, ProjectileManager Projectiles, HudOverlay Overlay);
+        Player LocalPlayer, ProjectileManager Projectiles, HudOverlay Overlay, int Countdown = 0);
 
     private RenderView GetRenderView()
     {
         if (_raceWorld is { } race)
-            return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, HudOverlay.None);
+        {
+            var raceOverlay = HudOverlay.None;
+            int countdown = 0;
+            if (_gumUIManager.CurrentScene == UIScene.Playing)
+            {
+                if (race.Match.Local.State == RaceState.Countdown)
+                    countdown = (int)Math.Clamp(Math.Ceiling(-race.Match.Elapsed.TotalSeconds), 1, 3);
+                else if (race.Match.Local.ResultAgainst(race.Opponent, race.OpponentDisconnected) == RaceResult.NoFinishers)
+                    raceOverlay = HudOverlay.BothDnf;
+            }
+
+            return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, raceOverlay, countdown);
+        }
 
         if (_coopWorld is { } coop)
         {
