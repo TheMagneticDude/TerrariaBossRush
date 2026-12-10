@@ -42,10 +42,14 @@ internal sealed class GameplayState : IDisposable
 
     private sealed record RaceWorld(
         RoomManager Room, BossManager Bosses, Player Player, ProjectileManager Projectiles,
-        CombatManager Combat, Vector2 PreviousCameraPosition, RaceMatch Match)
+        CombatManager Combat, Vector2 PreviousCameraPosition, RaceMatch Match, MultiplayerRole Role)
     {
+        public RaceSnapshot Opponent { get; set; }
+        public bool OpponentDisconnected { get; set; }
         public bool RemoteRecorded { get; set; }
         public bool SaveFailed { get; set; }
+        public TimeSpan NextHudRefresh { get; set; }
+        public string HudText { get; set; }
     }
     private ContentManager _content;
 
@@ -198,8 +202,9 @@ internal sealed class GameplayState : IDisposable
 
         _p1Input.BlockItemInput = inventoryWasOpen || _inventoryUI.IsOpen;
 
+        var lastOpponent = _multiplayerSession.RemoteRace;
         UpdateCoopSession();
-        UpdateRace(gameTime);
+        UpdateRace(gameTime, lastOpponent);
         _music.Update(_gumUIManager.VolumeSetting);
 
 #if DEBUG
@@ -262,19 +267,38 @@ internal sealed class GameplayState : IDisposable
         }
     }
 
-    private void UpdateRace(GameTime gameTime)
+    private void UpdateRace(GameTime gameTime, RaceSnapshot lastOpponent)
     {
-        if (_multiplayerSession.Role is not { } role || _multiplayerSession.LocalRace is not { } local)
+        var race = _raceWorld;
+        RaceSnapshot remote;
+        bool connected = _multiplayerSession.Role.HasValue && _multiplayerSession.LocalRace != null;
+        if (connected)
         {
-            if (_raceWorld != null)
+            if (_multiplayerSession.RemoteRace is not { } currentOpponent)
+                return;
+
+            remote = currentOpponent;
+            race ??= BeginRace(_multiplayerSession.Role.Value, _multiplayerSession.LocalRace);
+        }
+        else
+        {
+            if (race == null)
+                return;
+
+            remote = lastOpponent ?? race.Opponent;
+            if (_gumUIManager.CurrentScene == UIScene.StartMenu ||
+                (!race.Match.Local.IsTerminal && !remote.IsTerminal))
+            {
                 LeaveRace();
-            return;
+                return;
+            }
         }
 
-        if (_multiplayerSession.RemoteRace is not { } remote)
-            return;
+        bool opponentChanged = remote != race.Opponent || race.OpponentDisconnected != !connected;
+        race.Opponent = remote;
+        race.OpponentDisconnected = !connected;
 
-        var race = _raceWorld ?? BeginRace(new RaceMatch(role, local, _multiplayerSession.RaceHostClockOffset));
+        var local = race.Match.Local;
         race.Match.Advance(remote);
         if (race.Match.Local.State == RaceState.Running && !_gumUIManager.IsGamePaused)
         {
@@ -289,20 +313,26 @@ internal sealed class GameplayState : IDisposable
         if (race.Match.Local != local)
         {
             _multiplayerSession.PublishRace(race.Match.Local);
-            if (role == MultiplayerRole.Host && race.Match.Local.State == RaceState.Finished)
+            if (race.Role == MultiplayerRole.Host && race.Match.Local.State == RaceState.Finished)
                 RecordRaceResult(race, race.Match.Local);
         }
 
-        if (role == MultiplayerRole.Host && !race.RemoteRecorded && remote.State == RaceState.Finished)
+        if (race.Role == MultiplayerRole.Host && !race.RemoteRecorded && remote.State == RaceState.Finished)
         {
             race.RemoteRecorded = true;
             RecordRaceResult(race, remote);
         }
 
-        _gumUIManager.SetRaceHud(RaceStatus(race, remote));
+        if (race.HudText == null || opponentChanged || race.Match.Local != local ||
+            gameTime.TotalGameTime >= race.NextHudRefresh)
+        {
+            race.HudText = RaceStatus(race, remote);
+            race.NextHudRefresh = gameTime.TotalGameTime + TimeSpan.FromMilliseconds(100);
+        }
+        _gumUIManager.SetRaceHud(race.HudText);
     }
 
-    private RaceWorld BeginRace(RaceMatch match)
+    private RaceWorld BeginRace(MultiplayerRole role, RaceSnapshot local)
     {
         var projectiles = new ProjectileManager();
         var player = PlayerFactory.Create(_content, _p1Input, projectiles);
@@ -313,7 +343,8 @@ internal sealed class GameplayState : IDisposable
 
         room.LoadCurrentRoom();
 
-        _raceWorld = new RaceWorld(room, bosses, player, projectiles, combat, _worldHandler.CameraPosition, match);
+        var match = new RaceMatch(role, local, _multiplayerSession.RaceClockOffset);
+        _raceWorld = new RaceWorld(room, bosses, player, projectiles, combat, _worldHandler.CameraPosition, match, role);
         _worldHandler.CameraPosition = player.Position;
         _p1Input.IsRankedRace = true;
         _gumUIManager.ChangeScene(UIScene.Playing);
@@ -351,24 +382,26 @@ internal sealed class GameplayState : IDisposable
         if (local.State == RaceState.Ready)
             return "Waiting for race start...";
         if (local.State == RaceState.Countdown)
-            return $"Starting in {Math.Max(1, Math.Ceiling(-elapsed.TotalSeconds))}";
+            return string.Empty;
 
         long ticks = elapsed.Ticks;
+        bool opponentForfeited = race.OpponentDisconnected && !remote.IsTerminal;
+        string opponentStatus = opponentForfeited ? "Disconnected (DNF)" : DescribeRaceResult(remote);
         string status = $"{RaceLeaderboard.FormatTime(ticks)}   |   Boss room {local.Stage}/{race.Room.StageCount}" +
-            $"\n{local.Username}: {DescribeRaceResult(local)}   |   {remote.Username}: {DescribeRaceResult(remote)}";
+            $"\n{local.Username}: {DescribeRaceResult(local)}   |   {remote.Username}: {opponentStatus}";
 
-        string result = local.ResultAgainst(remote) switch
+        RaceResult outcome = local.ResultAgainst(remote, race.OpponentDisconnected);
+        string result = outcome switch
         {
             RaceResult.LocalWin => $"{local.Username} wins",
             RaceResult.RemoteWin => $"{remote.Username} wins",
             RaceResult.Tie => "Tie",
-            RaceResult.NoFinishers => "Neither player finished",
             _ => null
         };
 
         if (result != null)
             status += $"\n{result}   |   Esc for menu";
-        else if (local.IsTerminal)
+        else if (local.IsTerminal && outcome == RaceResult.Pending)
             status += "\nWaiting for opponent to finish...";
 
         return race.SaveFailed ? status + "\nCould not save leaderboard." : status;
@@ -448,7 +481,7 @@ internal sealed class GameplayState : IDisposable
             spriteBatch.End();
 
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            _uiManager.Draw(spriteBatch, view.LocalPlayer, view.Bosses, view.Overlay);
+            _uiManager.Draw(spriteBatch, view.LocalPlayer, view.Bosses, view.Overlay, view.Countdown);
             spriteBatch.End();
         }
 
@@ -457,12 +490,30 @@ internal sealed class GameplayState : IDisposable
 
     private readonly record struct RenderView(
         RoomManager Room, BossManager Bosses, Player FirstPlayer, Player SecondPlayer,
-        Player LocalPlayer, ProjectileManager Projectiles, HudOverlay Overlay);
+        Player LocalPlayer, ProjectileManager Projectiles, HudOverlay Overlay, int Countdown = 0);
 
     private RenderView GetRenderView()
     {
         if (_raceWorld is { } race)
-            return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, HudOverlay.None);
+        {
+            var raceOverlay = HudOverlay.None;
+            int countdown = 0;
+            if (_gumUIManager.CurrentScene == UIScene.Playing)
+            {
+                if (race.Match.Local.State == RaceState.Countdown)
+                    countdown = (int)Math.Clamp(Math.Ceiling(-race.Match.Elapsed.TotalSeconds), 1, 3);
+                else
+                    raceOverlay = race.Match.Local.ResultAgainst(race.Opponent, race.OpponentDisconnected) switch
+                    {
+                        RaceResult.LocalWin => HudOverlay.RaceVictory,
+                        RaceResult.RemoteWin => HudOverlay.RaceLoss,
+                        RaceResult.NoFinishers => HudOverlay.BothDnf,
+                        _ => HudOverlay.None
+                    };
+            }
+
+            return new(race.Room, race.Bosses, race.Player, null, race.Player, race.Projectiles, raceOverlay, countdown);
+        }
 
         if (_coopWorld is { } coop)
         {

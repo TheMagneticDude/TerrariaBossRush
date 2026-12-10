@@ -116,13 +116,18 @@ internal sealed class RelayService : IDisposable
         try
         {
             string command = await RelayProtocol.ReadAsync(socket, buffer, deadline.Token);
+            if (command == "CLOCK")
+            {
+                peer.Control(FormattableString.Invariant($"CLOCK {Stopwatch.GetElapsedTime(0, Stopwatch.GetTimestamp()).Ticks}"));
+                command = await RelayProtocol.ReadAsync(socket, buffer, deadline.Token);
+            }
             if (command == null)
                 return;
-            if (command == "HOST")
+            if (command is "HOST" or "HOST VS")
             {
                 using var lease = _creates.AttemptAcquire();
                 if (lease.IsAcquired)
-                    room = _rooms.Create(peer);
+                    room = _rooms.Create(peer, command == "HOST VS");
                 if (room == null)
                 {
                     peer.Control(lease.IsAcquired ? "ERROR CAPACITY" : "ERROR RATE");
@@ -132,13 +137,14 @@ internal sealed class RelayService : IDisposable
             else if (command.StartsWith("JOIN ", StringComparison.Ordinal))
             {
                 using var lease = _joins.AttemptAcquire();
-                string code = command[5..].ToUpperInvariant();
+                bool versus = command.StartsWith("JOIN VS ", StringComparison.Ordinal);
+                string code = command[(versus ? 8 : 5)..].ToUpperInvariant();
                 if (!lease.IsAcquired || !RelayProtocol.IsCode(code))
                 {
                     peer.Control(lease.IsAcquired ? "ERROR INVALID_CODE" : "ERROR RATE");
                     return;
                 }
-                (room, string error) = _rooms.Join(code, peer);
+                (room, string error) = _rooms.Join(code, peer, versus);
                 if (error != null)
                 {
                     peer.Control("ERROR " + error);
@@ -174,7 +180,7 @@ internal sealed class RelayService : IDisposable
 
                 if (message == "PING")
                     peer.Control("PONG");
-                else if (IsSnapshot(message))
+                else if (IsSnapshot(message, room.Versus))
                     _rooms.Forward(room, peer, message);
                 else
                 {
@@ -198,8 +204,9 @@ internal sealed class RelayService : IDisposable
         }
     }
 
-    private static bool IsSnapshot(string message) =>
-        message == "coop" ||
+    private static bool IsSnapshot(string message, bool versus) => versus
+        ? message.Length <= 2048 && message.StartsWith("race {", StringComparison.Ordinal) && message.EndsWith('}')
+        : message == "coop" ||
         (message.StartsWith("input {", StringComparison.Ordinal) && message.Length <= 512 && message.EndsWith('}')) ||
         (message.StartsWith("world {", StringComparison.Ordinal) && message.EndsWith('}'));
 

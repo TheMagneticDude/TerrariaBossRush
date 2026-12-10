@@ -24,13 +24,14 @@ internal sealed record RaceSnapshot(
 {
     public bool IsTerminal => State is RaceState.Finished or RaceState.Died;
 
-    public RaceResult ResultAgainst(RaceSnapshot opponent)
+    public RaceResult ResultAgainst(RaceSnapshot opponent, bool opponentDisconnected = false)
     {
-        if (!IsTerminal || !opponent.IsTerminal)
+        if (!IsTerminal || (!opponent.IsTerminal && !opponentDisconnected))
             return RaceResult.Pending;
+        bool opponentDidNotFinish = opponent.State != RaceState.Finished;
         if (State == RaceState.Died)
-            return opponent.State == RaceState.Died ? RaceResult.NoFinishers : RaceResult.RemoteWin;
-        if (opponent.State == RaceState.Died)
+            return opponentDidNotFinish ? RaceResult.NoFinishers : RaceResult.RemoteWin;
+        if (opponentDidNotFinish)
             return RaceResult.LocalWin;
 
         long localMilliseconds = ElapsedTicks / System.TimeSpan.TicksPerMillisecond;

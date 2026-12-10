@@ -9,7 +9,7 @@ using terraria.Players;
 
 namespace terraria.UI;
 
-public enum HudOverlay { None, Death, Victory }
+public enum HudOverlay { None, Death, Victory, BothDnf, RaceVictory, RaceLoss }
 
 public class UIManager
 {
@@ -38,7 +38,8 @@ public class UIManager
 );
     }
 
-    public void Draw(SpriteBatch spriteBatch, IPlayer player, BossManager bossManager, HudOverlay overlay)
+    public void Draw(SpriteBatch spriteBatch, IPlayer player, BossManager bossManager, HudOverlay overlay,
+        int countdown = 0)
     {
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(spriteBatch);
@@ -78,9 +79,23 @@ public class UIManager
             bossManager.MaxHealth);
         }
 
-        if (overlay == HudOverlay.Victory)
+        switch (overlay)
         {
-            DeathOverlay.DrawVictory(spriteBatch, _blankTexture);
+            case HudOverlay.Victory:
+                DeathOverlay.DrawVictory(spriteBatch, _blankTexture);
+                break;
+            case HudOverlay.BothDnf:
+                DeathOverlay.DrawBothDnf(spriteBatch, _blankTexture);
+                break;
+            case HudOverlay.RaceVictory:
+                DeathOverlay.DrawRaceVictory(spriteBatch, _blankTexture);
+                break;
+            case HudOverlay.RaceLoss:
+                DeathOverlay.DrawRaceLoss(spriteBatch, _blankTexture);
+                break;
+            case HudOverlay.None when countdown > 0:
+                DeathOverlay.DrawCountdown(spriteBatch, _blankTexture, countdown);
+                break;
         }
     }
 

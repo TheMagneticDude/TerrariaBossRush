@@ -99,7 +99,7 @@ internal static class TcpSession
                 long received = RaceSnapshotExchange.ClockTicks;
                 if (!long.TryParse(pong, CultureInfo.InvariantCulture, out long hostClock) || hostClock < 0)
                     throw new LanConnectionException("Could not synchronize the LAN race clock.");
-                race.SetHostClockOffset(hostClock - (sent + (received - sent) / 2));
+                race.SetClockOffset(hostClock - (sent + (received - sent) / 2));
             }
 
             onConnected();

@@ -23,7 +23,7 @@ internal sealed record OnlineRelayOptions(Uri Endpoint, string PlaytestKey)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            throw new OnlineCoopException("Could not read bossrush-online.json.");
+            throw new OnlineRelayException("Could not read bossrush-online.json.");
         }
 
         string url = Environment.GetEnvironmentVariable("BOSSRUSH_RELAY_URL") ?? settings?.Url ?? DefaultUrl;
@@ -32,7 +32,7 @@ internal sealed record OnlineRelayOptions(Uri Endpoint, string PlaytestKey)
             (endpoint.Scheme != "wss" && !(endpoint.Scheme == "ws" && endpoint.IsLoopback)) ||
             endpoint.UserInfo.Length != 0 || endpoint.Fragment.Length != 0)
         {
-            throw new OnlineCoopException("Use a secure wss:// relay URL, or ws:// for local testing.");
+            throw new OnlineRelayException("Use a secure wss:// relay URL, or ws:// for local testing.");
         }
 
         return new OnlineRelayOptions(endpoint, key);

@@ -3,7 +3,7 @@ using terraria.Networking;
 
 namespace terraria;
 
-internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local, long hostClockOffset)
+internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local, long clockOffset)
 {
     public RaceSnapshot Local { get; private set; } = local;
 
@@ -11,7 +11,7 @@ internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local, long h
     {
         RaceState.Ready => TimeSpan.Zero,
         RaceState.Finished or RaceState.Died => TimeSpan.FromTicks(Local.ElapsedTicks),
-        _ => TimeSpan.FromTicks(RaceSnapshotExchange.ClockTicks + hostClockOffset - Local.StartClockTicks)
+        _ => TimeSpan.FromTicks(RaceSnapshotExchange.ClockTicks + clockOffset - Local.StartClockTicks)
     };
 
     public void Advance(RaceSnapshot opponent)
@@ -22,7 +22,7 @@ internal sealed class RaceMatch(MultiplayerRole role, RaceSnapshot local, long h
                 return;
 
             long start = role == MultiplayerRole.Host
-                ? RaceSnapshotExchange.ClockTicks + TimeSpan.FromSeconds(3).Ticks
+                ? RaceSnapshotExchange.ClockTicks + clockOffset + TimeSpan.FromSeconds(3).Ticks
                 : opponent.StartClockTicks;
             Local = Local with { State = RaceState.Countdown, StartClockTicks = start };
         }

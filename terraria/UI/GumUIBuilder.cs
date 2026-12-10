@@ -415,6 +415,9 @@ internal static class GumUIBuilder
         AddIntSlider("Wooden Sword Damage", 1, 500,
             () => TerrariaStats.BaseWoodenSwordDamage,
             v => { TerrariaStats.BaseWoodenSwordDamage = v; TerrariaStats.ApplyDifficulty(); });
+        AddIntSlider("Magic Dagger Damage", 1, 2000,
+            () => TerrariaStats.BaseMagicDaggerDamage,
+            v => { TerrariaStats.BaseMagicDaggerDamage = v; TerrariaStats.ApplyDifficulty(); });
         AddIntSlider("Wooden Bow Damage", 1, 500,
             () => TerrariaStats.BaseWoodenBowDamage,
             v => {TerrariaStats.BaseWoodenBowDamage = v; TerrariaStats.ApplyDifficulty(); });

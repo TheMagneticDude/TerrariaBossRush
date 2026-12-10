@@ -18,16 +18,39 @@ internal sealed class VersusLobby
     {
         _session = session;
         _panel = GumUIBuilder.CreateCenteredColumnPanel();
-        _panel.AddChild(new Label { Text = "VS Boss Rush" });
+        var title = new Label { Text = "LAN VS Boss Rush" };
+        _panel.AddChild(title);
         _panel.AddChild(new Label { Text = "Username" });
         _username = new TextBox { Width = 220, Height = 34 };
         _panel.AddChild(_username);
 
-        AddButton("Host Race", () => Connect(_session.HostRace));
-        _panel.AddChild(new Label { Text = "Six-character LAN lobby code" });
+        bool online = false;
+        var host = AddButton("Host LAN Race", () => Connect(online ? _session.HostOnlineRace : _session.HostRace));
+        var codeLabel = new Label { Text = "Six-character LAN lobby code" };
+        _panel.AddChild(codeLabel);
         var lobbyCode = new TextBox { Width = 220, Height = 34 };
         _panel.AddChild(lobbyCode);
-        AddButton("Join Race", () => Connect(name => _session.JoinRace(name, lobbyCode.Text)));
+        var join = AddButton("Join LAN Race", () => Connect(name =>
+        {
+            if (online)
+                _session.JoinOnlineRace(name, lobbyCode.Text);
+            else
+                _session.JoinRace(name, lobbyCode.Text);
+        }));
+        var switchMode = AddButton("Switch to Online", null);
+        switchMode.Click += (_, _) =>
+        {
+            _session.Stop();
+            _validationError = null;
+            online = !online;
+            string mode = online ? "Online" : "LAN";
+            title.Text = $"{mode} VS Boss Rush";
+            host.Text = $"Host {mode} Race";
+            join.Text = $"Join {mode} Race";
+            codeLabel.Text = $"Six-character {mode} lobby code";
+            switchMode.Text = online ? "Switch to LAN" : "Switch to Online";
+            lobbyCode.Text = string.Empty;
+        };
         _status = new Label { Text = string.Empty };
         _panel.AddChild(_status);
         _panel.AddChild(new Label { Text = "Leaderboard" });
@@ -72,10 +95,11 @@ internal sealed class VersusLobby
         start(name);
     }
 
-    private void AddButton(string text, Action onClick)
+    private Button AddButton(string text, Action onClick)
     {
         var button = new Button { Text = text, Width = 220, Height = 40 };
-        button.Click += (_, _) => onClick();
+        button.Click += (_, _) => onClick?.Invoke();
         _panel.AddChild(button);
+        return button;
     }
 }

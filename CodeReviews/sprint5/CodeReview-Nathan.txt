@@ -1,0 +1,42 @@
+Code Quality Review
+
+Author of the code review: Nathan Cheng
+Date of the code review: 12/08/26
+Sprint number: 5
+Name of the .cs files being reviewed: LanLobby.cs
+Author of the .cs files being reviewed: Adan Rehan
+Number of minutes taken to complete the review: 15
+Specific comments on code quality: 
+
+This file is for the games LAN mode lobby system which handles the lobby join codes, ports, and networking for the multiplayer system.  The cohesion for this 
+class is very high as all the functions within are for hosting a LAN world.  All the methods
+and variables in the file are named appropriatly and it is very easy to glean what a given variables purpose is/
+
+ 
+
+A hypothetical change to make to the game related to file being reviewed 
+and how the current implementation could or could not easily support that change:
+
+If we wanted or needed to change the valid characters for a lobby join code, the length, or the discovery port numbers
+for whatever reason it would be very easy to do so as the rest of the functions handling
+networking will work as usual.
+
+Code Readability Review
+
+Author of the code review: Nathan Cheng
+Date of the code review: 12/08/26
+Sprint number: 5
+Name of the .cs file being reviewed: LanLobby.cs
+Author of the .cs file being reviewed: Adam Rehan
+Number of minutes taken to complete the review: 5
+Specific comments on what is readable and what is not: 
+
+The LANLobby file is very readable and easy to understand.  All the variables are named appropriatly
+as mentioned above and it would not be difficult for someone to glean what a given variables purpose is from it.
+Overall the file is formatted very neatly.
+
+
+    
+   
+ 
+
