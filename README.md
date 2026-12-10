@@ -86,8 +86,6 @@ To play over the internet, both players select **Switch to Online** and use **Ho
 
 ## Known Bugs
 
-- Bosses with large hitboxes and high velocity can clip through 1 wide walls  
-- Currently no way to add or change multibinds from UI
 
 ## Extra Tools/Processes
 
