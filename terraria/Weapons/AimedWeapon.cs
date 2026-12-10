@@ -3,7 +3,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using terraria.World;
 using terraria.Combat;
-using Microsoft.Xna.Framework.Audio;
 
 namespace terraria.Weapons;
 
@@ -11,13 +10,12 @@ public abstract class AimedWeapon : Weapon
 {
     protected Vector2 Direction = Vector2.UnitX;
     protected Vector2 Hand;
-    protected SoundEffect sfx = null;
 
     internal override Vector2 AimDirection => Direction;
 
-    internal override void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim)
+    internal override void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim, int attackId)
     {
-        base.ApplyReplica(attacking, timer, rotation, aim);
+        base.ApplyReplica(attacking, timer, rotation, aim, attackId);
         Direction = aim;
     }
 
@@ -41,8 +39,6 @@ public abstract class AimedWeapon : Weapon
         Vector2 handPosition = GetHandPosition(position, facingRight);
         Vector2 targetPosition = WorldHandler.PixelToWorldSpace(cursor.ToVector2());
         AttackToward(position, facingRight, targetPosition - handPosition);
-
-        if(sfx != null) sfx.Play();
     }
 
     private void AttackToward(Vector2 position, bool facingRight, Vector2 direction)

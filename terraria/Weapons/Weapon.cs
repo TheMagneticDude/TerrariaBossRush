@@ -1,6 +1,7 @@
 using System;
 using terraria.Combat;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 
 using terraria.Collision;
@@ -17,6 +18,8 @@ public abstract class Weapon : IWeapon
     public int AttackId { get; private set; }
 
     public Texture2D Texture { get; }
+
+    public SoundEffect AttackSound { get; set; }
 
     public bool IsAttacking { get; protected set; }
 
@@ -51,6 +54,7 @@ public abstract class Weapon : IWeapon
         AttackId++;
         IsAttacking = true;
         AttackTimer = 0f;
+        PlayAttackSound();
     }
 
     public virtual void Attack(Vector2 playerLocation, bool facingRight, Point cursorPos)
@@ -72,11 +76,26 @@ public abstract class Weapon : IWeapon
 
     internal virtual Vector2 AimDirection => Vector2.Zero;
 
-    internal virtual void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim)
+    internal virtual void ApplyReplica(bool attacking, float timer, float rotation, Vector2 aim, int attackId)
     {
+        bool startedAttack = attacking && attackId > AttackId;
+        AttackId = Math.Max(AttackId, attackId);
         IsAttacking = attacking;
         AttackTimer = MathHelper.Clamp(timer, 0f, AttackDuration);
         Rotation = rotation;
+
+        if (startedAttack)
+        {
+            PlayAttackSound();
+        }
+    }
+
+    private void PlayAttackSound()
+    {
+        if (AttackSound != null)
+        {
+            AttackSound.Play();
+        }
     }
 
     protected virtual void FinishAttack()

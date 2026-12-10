@@ -226,6 +226,30 @@
 #begin Rooms/slime_room.csv
 /copy:Rooms/slime_room.csv
 
+#begin SFX/Item_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:SFX/Item_1.wav
+
+#begin SFX/Item_5.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:SFX/Item_5.wav
+
+#begin SFX/Item_20.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:SFX/Item_20.wav
+
+#begin SFX/Item_43.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:SFX/Item_43.wav
+
 #begin SFX/whip-get-back-to-work.mp3
 /importer:Mp3Importer
 /processor:SoundEffectProcessor

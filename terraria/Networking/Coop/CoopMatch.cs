@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using terraria.Bosses;
 using terraria.Combat;
+using terraria.Inventory;
 using terraria.Networking;
 using terraria.Players;
 using terraria.Projectiles;
@@ -50,11 +51,12 @@ internal sealed class CoopMatch
         _guestControls = new CoopInput(0, false, false, false, 0, 0, new byte[CoopInput.Actions.Length]);
         PreviousCameraPosition = previousCameraPosition;
 
-        Host = PlayerFactory.Create(content, role == MultiplayerRole.Host ? localInput : new PlayerInput(inputs), Projectiles);
-        Guest = PlayerFactory.Create(content, _guestInput, Projectiles);
+        Host = PlayerFactory.Create(content, role == MultiplayerRole.Host ? localInput : new PlayerInput(inputs));
+        Guest = PlayerFactory.Create(content, _guestInput);
         Room = new RoomManager(new RoomFactory(Host, Projectiles), Bosses, Host, Guest, worldhandler);
         _combat = new CombatManager(Projectiles);
         Room.RoomLoaded += _combat.Clear;
+        Room.RoomLoaded += ApplyRoomLoadouts;
         Room.LoadCurrentRoom();
 
         _shotTextures =
@@ -64,6 +66,12 @@ internal sealed class CoopMatch
             content.Load<Texture2D>("Weapons/Projectiles/AmethystBolt"),
             content.Load<Texture2D>("Weapons/Projectiles/QueenBeeStinger")
         ];
+    }
+
+    private void ApplyRoomLoadouts()
+    {
+        RoomLoadout.Apply(Host, Room.CurrentStage, Projectiles);
+        RoomLoadout.Apply(Guest, Room.CurrentStage, Projectiles);
     }
 
     public void Update(GameTime gameTime, bool acceptsInput)

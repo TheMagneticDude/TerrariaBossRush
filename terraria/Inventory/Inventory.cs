@@ -31,6 +31,19 @@ public class Inventory
         return _slots[slot];
     }
 
+    public void Clear()
+    {
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _slots[i] = new EmptyHotbarEntry("Empty");
+        }
+
+        if (Changed != null)
+        {
+            Changed.Invoke();
+        }
+    }
+
     public bool TryAdd(IHotbarEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

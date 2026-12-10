@@ -368,9 +368,14 @@ public class Player : IPlayer
     {
         var weapon = _equippedWeapon as Weapon;
         Vector2 aim = weapon?.AimDirection ?? Vector2.Zero;
+        int attackId = 0;
+        if (weapon != null)
+        {
+            attackId = weapon.AttackId;
+        }
         return new(Position.X, Position.Y, Enum.Parse<PlayerState>(AnimationName), FacingRight, CurrentHealth,
             CurrentMana, Hotbar.SelectedSlot, _health.IsHitFlashing, weapon?.IsAttacking ?? false,
-            weapon?.AttackTimer ?? 0f, weapon?.Rotation ?? 0f, aim.X, aim.Y, _health.Effects.CaptureVisualState());
+            weapon?.AttackTimer ?? 0f, weapon?.Rotation ?? 0f, aim.X, aim.Y, _health.Effects.CaptureVisualState(), attackId);
     }
 
     internal void ApplyCoopPose(CoopPlayerPose pose)
@@ -386,7 +391,7 @@ public class Player : IPlayer
 
         if (_equippedWeapon is Weapon weapon)
         {
-            weapon.ApplyReplica(pose.Attacking, pose.AttackTime, pose.Rotation, new Vector2(pose.AimX, pose.AimY));
+            weapon.ApplyReplica(pose.Attacking, pose.AttackTime, pose.Rotation, new Vector2(pose.AimX, pose.AimY), pose.AttackId);
             weapon.UpdateHitbox(Position, FacingRight);
         }
     }

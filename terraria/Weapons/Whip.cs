@@ -18,7 +18,7 @@ public sealed class Whip : TetherWeapon
         : base(texture, 0.45f, () => TerrariaStats.LeatherWhip)
     {
         _segments = segments;
-        sfx = GETBACKTOWORK;
+        AttackSound = GETBACKTOWORK;
     }
 
     public override void UpdateHitbox(Vector2 position, bool facingRight)
