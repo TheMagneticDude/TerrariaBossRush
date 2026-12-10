@@ -22,9 +22,11 @@ public class WeaponFactory
     private Texture2D _whipSegmentsTexture;
     private Texture2D _stringTexture;
 
-    private SoundEffect _WhipSFX; //will probably consolidate into a class later
-
-
+    private SoundEffect _swingSound;
+    private SoundEffect _bowSound;
+    private SoundEffect _staffSound;
+    private SoundEffect _frostStaffSound;
+    private SoundEffect GETBACKTOWORK;
 
     public static WeaponFactory Instance { get; } = new WeaponFactory();
 
@@ -47,46 +49,71 @@ public class WeaponFactory
         _boltTexture = content.Load<Texture2D>("Weapons/Projectiles/AmethystBolt");
         _yoyoHeadTexture = content.Load<Texture2D>("Weapons/Projectiles/WoodenYoyo");
         _whipSegmentsTexture = content.Load<Texture2D>("Weapons/Projectiles/LeatherWhip");
-        _WhipSFX = content.Load<SoundEffect>("SFX/whip");
+        _swingSound = content.Load<SoundEffect>("SFX/Item_1");
+        _bowSound = content.Load<SoundEffect>("SFX/Item_5");
+        _staffSound = content.Load<SoundEffect>("SFX/Item_43");
+        _frostStaffSound = content.Load<SoundEffect>("SFX/Item_20");
+        GETBACKTOWORK = content.Load<SoundEffect>("SFX/whip");
     }
 
     public Sword CreateSword()
     {
-        return new Sword(_swordTexture);
+        return new Sword(_swordTexture)
+        {
+            AttackSound = _swingSound
+        };
     }
 
     public Dagger CreateDagger(ProjectileManager projectiles)
     {
-        return new Dagger(_daggerTexture, projectiles);
+        return new Dagger(_daggerTexture, projectiles)
+        {
+            AttackSound = _swingSound
+        };
     }
 
     public Bow CreateBow(ProjectileManager projectiles)
     {
-        return new Bow(_bowTexture, _arrowTexture, projectiles);
+        return new Bow(_bowTexture, _arrowTexture, projectiles)
+        {
+            AttackSound = _bowSound
+        };
     }
 
     public Staff CreateStaff(ProjectileManager projectiles)
     {
-        return new Staff(_staffTexture, _boltTexture, projectiles);
+        return new Staff(_staffTexture, _boltTexture, projectiles)
+        {
+            AttackSound = _staffSound
+        };
     }
 
     public Yoyo CreateYoyo()
     {
-        return new Yoyo(_yoyoTexture, _yoyoHeadTexture, _stringTexture);
+        return new Yoyo(_yoyoTexture, _yoyoHeadTexture, _stringTexture)
+        {
+            AttackSound = _swingSound
+        };
     }
 
     public Whip CreateWhip()
     {
-        return new Whip(_whipTexture, _whipSegmentsTexture, _WhipSFX);
+        return new Whip(_whipTexture, _whipSegmentsTexture, GETBACKTOWORK);
     }
 
     public Bow CreateFireBow(ProjectileManager projectiles)
     {
-        return new Bow(_bowTexture, _arrowTexture, projectiles, () => TerrariaStats.FireBow);
+        return new Bow(_bowTexture, _arrowTexture, projectiles, () => TerrariaStats.FireBow)
+        {
+            AttackSound = _bowSound
+        };
     }
 
     public Staff CreateFrostStaff(ProjectileManager projectiles)
     {
-        return new Staff(_staffTexture, _boltTexture, projectiles, () => TerrariaStats.FrostStaff);
+        return new Staff(_staffTexture, _boltTexture, projectiles, () => TerrariaStats.FrostStaff)
+        {
+            AttackSound = _frostStaffSound
+        };
     }
 }

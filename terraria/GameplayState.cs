@@ -96,12 +96,12 @@ internal sealed class GameplayState : IDisposable
         LoadVisuals(content, graphicsDevice);
         LoadEntityTextures(content);
         _bossManager = new BossManager();
-        _player1 = PlayerFactory.Create(content, _p1Input, _projectileManager);
+        _player1 = PlayerFactory.Create(content, _p1Input);
 #if DEBUG
         if (Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--test-coop-movement"))
         {
             _scriptedInput = new PlayerInput(_inputManager);
-            _secondPlayer = PlayerFactory.Create(content, _scriptedInput, _projectileManager);
+            _secondPlayer = PlayerFactory.Create(content, _scriptedInput);
         }
 #endif
         BossFactory.Instance.TargetPlayer = _player1;
@@ -158,7 +158,17 @@ internal sealed class GameplayState : IDisposable
         _roomManager = new RoomManager(new RoomFactory(), _bossManager, _player1, _secondPlayer, _worldHandler);
         _combatManager = new CombatManager(_projectileManager);
         _roomManager.RoomLoaded += _combatManager.Clear;
+        _roomManager.RoomLoaded += ApplyRoomLoadouts;
         _roomManager.LoadCurrentRoom();
+    }
+
+    private void ApplyRoomLoadouts()
+    {
+        RoomLoadout.Apply(_player1, _roomManager.CurrentStage, _projectileManager);
+        if (_secondPlayer != null)
+        {
+            RoomLoadout.Apply(_secondPlayer, _roomManager.CurrentStage, _projectileManager);
+        }
     }
 
     private void StartMusic(ContentManager content)
@@ -335,11 +345,12 @@ internal sealed class GameplayState : IDisposable
     private RaceWorld BeginRace(MultiplayerRole role, RaceSnapshot local)
     {
         var projectiles = new ProjectileManager();
-        var player = PlayerFactory.Create(_content, _p1Input, projectiles);
+        var player = PlayerFactory.Create(_content, _p1Input);
         var bosses = new BossManager();
         var room = new RoomManager(new RoomFactory(player, projectiles), bosses, player, _worldHandler);
         var combat = new CombatManager(projectiles);
         room.RoomLoaded += combat.Clear;
+        room.RoomLoaded += () => RoomLoadout.Apply(player, room.CurrentStage, projectiles);
 
         room.LoadCurrentRoom();
 
@@ -557,6 +568,7 @@ internal sealed class GameplayState : IDisposable
         if (_roomManager != null && _combatManager != null)
         {
             _roomManager.RoomLoaded -= _combatManager.Clear;
+            _roomManager.RoomLoaded -= ApplyRoomLoadouts;
         }
         _statusEffectPixel?.Dispose();
     }
