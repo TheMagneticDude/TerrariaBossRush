@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace terraria.Networking;
 
 internal static class LanLobby
-{
+{ 
     internal const int CoopDiscoveryPort = 5052;
     internal const int RaceDiscoveryPort = 5053;
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

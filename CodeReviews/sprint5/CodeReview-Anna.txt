@@ -1,4 +1,4 @@
-Code Quality Review
+Code Quality Review 
 
 Author of the code review: Anna Mansur
 Date of the code review: 12/08/26
