@@ -99,7 +99,7 @@ def draw(records):
 def main():
     records = collect()
     with (ROOT / "CodeMetricsSummary.csv").open("w", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=list(records[0]))
+        writer = csv.DictWriter(output, fieldnames=list(records[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows({key: round(value, 3) if isinstance(value, float) else value for key, value in record.items()} for record in records)
     draw(records)
