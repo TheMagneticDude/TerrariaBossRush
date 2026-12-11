@@ -2,7 +2,7 @@
 
 ## 2026-12-08
 
-As of Sprint 5, the program has undergone significant refactoring and several new features have been implemented. Multiplayer functionality has been added through networking, along with a level timer and leaderboard. New development tools include a hitbox editor and room creation tool, making it easier to create and customize levels. Additional gameplay features include revamped boss rooms, swarm AI for slimes, and a barrier that protects the Eye boss from projectiles while it is in its aggro state. The player can now double jump, and new rooms have been designed for each of the boss stages.
+As of Sprint 5, the program has undergone significant refactoring and several new features have been added. Multiplayer has been implemented with LAN and online boss rush races, along with a level timer and leaderboard. Players have the ability to battle head-to-head in a speedrun challenge or play cooperatively. The player can now double jump, and the boss rooms have been redesigned with new layouts for each boss stage. Slimes now use swarm AI, and the Eye boss has a barrier that protects it from projectiles while it is in its aggro state. A hitbox editor and room creation tool have also been added to make it easier to create rooms and adjust boss hitboxes. Damage sliders and other various developer friendly settings have been added to the super secret menu.
 
 ### Sprint 5 Refactors
 

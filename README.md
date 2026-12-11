@@ -13,10 +13,6 @@ GitHub repository [CSE3902](https://github.com/TheMagneticDude/CSE3902)
 
 This program uses MonoGame framework and C# to create a 2D boss-rush game inspired by Terraria. The goal is to defeat a series of bosses with different weapons, items, and movement abilities. The game includes multiple bosses, player movement and attacking, and a hotbar system with usable items and weapons.
 
-As of Sprint 4, many different weapons have been added including a yoyo, a whip, two bows (one a flame bow), and two staffs which are magic weapons with different effects. The health bar and mana bar have been implemented along with updated UI for the hot bar and scrolling capabilities. A mana system has been implemented which works alongside the magic weapons. Mana and swiftness potions have been added along with UI for potion cooldowns and UI to show which buffs are active. Basic UI for health bars for bosses has been implemented too. There is now a starting game menu with options to start, resume, and quit the game along with an options section where you can rebind the keys.
-
-As of Sprint 5, the program has undergone significant refactoring and several new features have been added. Multiplayer has been implemented with LAN and online boss rush races, along with a level timer and leaderboard. Players have the ability to battle head-to-head in a speedrun challenge or play cooperatively. The player can now double jump, and the boss rooms have been redesigned with new layouts for each boss stage. Slimes now use swarm AI, and the Eye boss has a barrier that protects it from projectiles while it is in its aggro state. A hitbox editor and room creation tool have also been added to make it easier to create rooms and adjust boss hitboxes. Damage sliders and other various developer friendly settings have been added to the super secret menu.
-
 ## Getting Started
 
 The game targets .NET 9. Install the .NET 9 SDK and run this command from the repository root.
